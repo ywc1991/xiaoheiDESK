@@ -351,11 +351,16 @@ fun WallpaperSheet(
                         listOf(false to R.string.ss_art_fit_fill, true to R.string.ss_art_fit_whole),
                         XiaoheiSettings.artFitWhole, XiaoheiSettings::chooseArtFitWhole,
                     )
-                    // How long each picture stays up, photos, gallery and USB alike (owner).
+                    // How long each picture stays up, photos, gallery and USB alike (owner). The
+                    // first choice is the picture staying put: the TV becomes a framed painting.
                     if (Wallpapers.screensaver == ScreensaverMode.Photos ||
                         Wallpapers.screensaver == ScreensaverMode.Gallery || Wallpapers.screensaver == ScreensaverMode.Usb) Choices(
                         R.string.ss_slide, stringResource(R.string.ss_slide_hint), note,
-                        XiaoheiSettings.ART_SLIDE_SECONDS.map { it to stringResource(R.string.ss_slide_seconds, it) },
+                        XiaoheiSettings.ART_SLIDE_SECONDS.map {
+                            it to if (it == XiaoheiSettings.ART_SLIDE_STAY)
+                                stringResource(R.string.ss_slide_stay)
+                            else stringResource(R.string.ss_slide_seconds, it)
+                        },
                         XiaoheiSettings.artSlideSeconds, XiaoheiSettings::chooseArtSlideSeconds,
                     )
                     // The firmware's screensaver starts on the firmware's timer: xiaoheiDESK's delay

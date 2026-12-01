@@ -22,8 +22,8 @@ android {
         // xiaoheiDESK has its own version line, independent of the upstream release it is
         // based on. Keep the code above the last custom build (112)
         // so the TV can install 1.0.0 over 1.83-custom in place.
-        versionCode = 159
-        versionName = "1.2.3"
+        versionCode = 160
+        versionName = "1.2.4"
         // `./gradlew -Pdiag ...`: a build for one reporter's TV whose logcat shows no app lines;
         // see system/DiagLog.kt.
         val diag = project.hasProperty("diag")

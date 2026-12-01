@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "1.2.4",
+      "zh": [
+        "屏保的「切换间隔」多了「不切换」：选中后屏保停在当前这一张，一直不翻页，想换画面自己按方向键。",
+        "照片屏保和名画屏保都支持；适合把某一张风景或名画当固定画面挂着，电视当画框用。",
+        "「不切换」只是不再自动翻页，退出方式不变：按任意键照样回桌面，选 15 秒、30 秒等原有间隔的行为也和以前一样。"
+      ],
+      "en": [
+        "The screensaver's advance interval now offers Hold: the picture stays where it is and never advances on its own; press an arrow key to move on.",
+        "It works for both the photo and the painting screensavers, for hanging one landscape or painting up as a fixed frame.",
+        "Hold only stops the automatic advance. Leaving is unchanged: any key returns to Home, and the 15 s, 30 s and other intervals behave exactly as before."
+      ]
+    },
+    {
       "v": "1.2.3",
       "zh": [
         "天气面板重新排版：左边一列是城市名和它下面的空气质量，右边一列是天气图标、当前温度和今天最高最低温度，两边各成一列、不再挤成一长行。",

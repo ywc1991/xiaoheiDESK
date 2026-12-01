@@ -141,6 +141,40 @@ object XiaoheiSettings {
     /** The picture-advance interval in seconds, one of [ART_SLIDE_SECONDS]. */
     val artSlideSeconds: Int get() = chosenArtSlideSeconds
 
+    /**
+     * The picture a "Hold" (no-switch) screensaver last rested on, per source. Stored as a stable
+     * id — a Wallpaper id for Photos, an Artwork's file path for Gallery/USB — so the next visit
+     * opens on the same picture instead of a fresh shuffle. Only consulted when [artSlideSeconds]
+     * is [ART_SLIDE_STAY]; an advancing slideshow keeps its old start-each-visit behaviour.
+     */
+    private var lastHoldPhoto by mutableStateOf<String?>(null)
+    private var lastHoldGallery by mutableStateOf<String?>(null)
+    private var lastHoldUsb by mutableStateOf<String?>(null)
+
+    /** The remembered picture for a still-picture screensaver, null until one has been shown. */
+    fun lastHoldPicture(source: String): String? = when (source) {
+        "photos" -> lastHoldPhoto
+        "gallery" -> lastHoldGallery
+        "usb" -> lastHoldUsb
+        else -> null
+    }
+
+    /** Remember where a Hold screensaver stopped, so the next visit opens on that picture. */
+    fun rememberHoldPicture(source: String, id: String) {
+        val key = when (source) {
+            "photos" -> "saver_hold_photo"
+            "gallery" -> "saver_hold_gallery"
+            "usb" -> "saver_hold_usb"
+            else -> return
+        }
+        when (source) {
+            "photos" -> lastHoldPhoto = id
+            "gallery" -> lastHoldGallery = id
+            "usb" -> lastHoldUsb = id
+        }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(key, id) }
+    }
+
     /** Pop a corner panel preview while focus rests on date/weather/settings. Off by default. */
     var cornerAutoPeek by mutableStateOf(false); private set
 
@@ -220,8 +254,14 @@ object XiaoheiSettings {
     val HOME_COLUMNS = 4..6
     private const val DEFAULT_HOME_COLUMNS = 5
 
-    /** Picture-advance intervals offered in Settings, in seconds. */
-    val ART_SLIDE_SECONDS = listOf(15, 30, 60, 120)
+    /** The interval that means "do not switch": the picture stays up until stepped by hand. */
+    const val ART_SLIDE_STAY = 0
+
+    /**
+     * Picture-advance intervals offered in Settings, in seconds. [ART_SLIDE_STAY] is the owner
+     * pinning one picture: it stays until the remote steps it, so no timer is started at all.
+     */
+    val ART_SLIDE_SECONDS = listOf(ART_SLIDE_STAY, 15, 30, 60, 120)
     private const val DEFAULT_ART_SLIDE_SECONDS = 30
 
     fun init(context: Context) {
@@ -247,6 +287,9 @@ object XiaoheiSettings {
         artScope = ArtScope.of(prefs.getString("art_scope", null))
         chosenArtSlideSeconds = prefs.getInt("art_slide_seconds", DEFAULT_ART_SLIDE_SECONDS)
             .takeIf { it in ART_SLIDE_SECONDS } ?: DEFAULT_ART_SLIDE_SECONDS
+        lastHoldPhoto = prefs.getString("saver_hold_photo", null)
+        lastHoldGallery = prefs.getString("saver_hold_gallery", null)
+        lastHoldUsb = prefs.getString("saver_hold_usb", null)
         cornerAutoPeek = prefs.getBoolean("corner_auto_peek", false)
         chosenAllNames = prefs.getBoolean("show_all_names", false)
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)

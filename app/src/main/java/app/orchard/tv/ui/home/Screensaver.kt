@@ -761,12 +761,16 @@ private fun ArtSaver(
     var image by remember { mutableStateOf<Pair<Int, ArtImage>?>(null) }
     // The first frame scanned and decoded eight seconds ago, while Home was still up (owner 1.1.21).
     var prefetched by remember { mutableStateOf<ArtImage?>(null) }
+    // Which memory slot this source uses. Only the no-switch slideshow reads or writes it.
+    val holdKey = if (source == ArtGallery.Source.Online) "gallery" else "usb"
+    val holding = XiaoheiSettings.artSlideSeconds == XiaoheiSettings.ART_SLIDE_STAY
 
     // Load the source once. A failure or an empty library hands over to the photo screensaver.
     // The museum's paintings are shuffled, so each visit starts somewhere else and the screensaver
     // never walks the same order twice (owner); the owner's own USB folders keep their order, which
     // is how they arranged them. A warmed list from before the saver opened is used first, so the
     // drive is not scanned a second time and the first frame is already decoded — no black gap.
+    // Hold is the exception to the shuffle: open on the painting left on screen last time.
     LaunchedEffect(source) {
         val warmed = ArtPrefetch.take(source)
         val list = warmed?.first
@@ -776,6 +780,12 @@ private fun ArtSaver(
         } else {
             art.addAll(list)
             if (warmed != null) prefetched = warmed.second
+            if (holding) {
+                XiaoheiSettings.lastHoldPicture(holdKey)?.let { saved ->
+                    val idx = list.indexOfFirst { it.file.absolutePath == saved }
+                    if (idx > 0) slide = idx
+                }
+            }
             ready = true
         }
     }
@@ -796,12 +806,19 @@ private fun ArtSaver(
             decoded[idx] = pic
             image = idx to pic
             decodeMisses = 0
+            // Remember what is on screen so a later Hold visit opens here. Automatic slideshows
+            // keep walking the whole library and never write memory.
+            if (holding) XiaoheiSettings.rememberHoldPicture(holdKey, art[idx].file.absolutePath)
             // Warm the next one so a manual step or the timer does not show a blank frame.
             val next = (idx + 1).mod(art.size)
             if (!decoded.containsKey(next)) decodeArt(art[next].file)?.let { decoded[next] = it }
             decoded.keys.retainAll(setOf(idx, next))
-            delay(slideMs)
-            slide++
+            // "Don't switch": this picture stays until the remote steps it. No timer is armed —
+            // a delay of 0 would run through the whole gallery in one go.
+            if (slideMs > 0) {
+                delay(slideMs)
+                slide++
+            }
         } else {
             // A picture that will not decode: never hold the screen black for the whole interval,
             // and never touch the owner's file (a USB picture is theirs). Step on at once, and
@@ -1147,19 +1164,39 @@ private fun PhotoSaver(
         val rest = (pictures.ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Builtin } }).shuffled()
         if (first == null) rest else listOf(first) + rest.filter { it.id != first.id }
     }
-    var slide by remember { mutableIntStateOf(0) }
+    // A Hold screensaver opens on the picture it last rested on, instead of a fresh shuffle. The
+    // pool is already built above, so resolve the remembered id to its index here. An advancing
+    // slideshow keeps starting at 0 — memory is only for the no-switch case.
+    var slide by remember(pool) {
+        mutableIntStateOf(
+            if (XiaoheiSettings.artSlideSeconds == XiaoheiSettings.ART_SLIDE_STAY) {
+                XiaoheiSettings.lastHoldPicture("photos")?.let { saved ->
+                    pool.indexOfFirst { it.id == saved }.takeIf { it >= 0 }
+                } ?: 0
+            } else 0
+        )
+    }
     var image by remember { mutableStateOf<Pair<Int, ImageBitmap>?>(null) }
 
-    // Restarts on every slide, so a step from the remote also restarts the 18 s wait.
+    // Restarts on every slide, so a step from the remote also restarts the wait. "Don't switch"
+    // arms no timer at all: the photo stays until the remote steps it.
     LaunchedEffect(pool, slide) {
         if (pool.isEmpty()) return@LaunchedEffect
+        val wp = pool[slide.mod(pool.size)]
+        // Remember the picture on screen — including the carried wallpaper at slide 0 — so the
+        // next visit opens here. Automatic slideshows never write memory.
+        if (XiaoheiSettings.artSlideSeconds == XiaoheiSettings.ART_SLIDE_STAY) {
+            XiaoheiSettings.rememberHoldPicture("photos", wp.id)
+        }
         if (carried == null || slide != 0) {
-            val wp = pool[slide.mod(pool.size)]
             val bmp = withContext(Dispatchers.Default) { Wallpapers.picture(wp, Wallpapers.screenW, Wallpapers.screenH)?.asImageBitmap() }
             if (bmp != null) image = slide to bmp
         }
-        delay(XiaoheiSettings.artSlideSeconds * 1000L)
-        slide++
+        val slideMs = XiaoheiSettings.artSlideSeconds * 1000L
+        if (slideMs > 0) {
+            delay(slideMs)
+            slide++
+        }
     }
     // Once a photo has crossfaded in over Home's picture, Home can stop drawing it.
     LaunchedEffect(image != null) {
