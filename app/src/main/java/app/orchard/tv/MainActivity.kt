@@ -683,7 +683,11 @@ class MainActivity : ComponentActivity() {
         // where the screen never goes off: letting go only handed it to the firmware's
         // screensaver, Xiaomi's a minute later, 4 h into xiaoheiDESK's (MiTV-MFTR0, 2026-10-27 03:35).
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (!screenNeverOff()) idleHandler.postDelayed(releaseScreen, SCREENSAVER_HOLD_MS)
+        // How long that holds is the owner's: 4, 12 or 24 hours, or until a key ends the screensaver.
+        val holdHours = XiaoheiSettings.holdHours
+        if (!screenNeverOff() && holdHours != XiaoheiSettings.HOLD_ALWAYS) {
+            idleHandler.postDelayed(releaseScreen, holdHours * 3_600_000L)
+        }
     }
     private val releaseScreen = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
@@ -1266,8 +1270,6 @@ class MainActivity : ComponentActivity() {
                 (resolved == "android" &&
                     pm.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY).any { it.activityInfo.packageName == context.packageName })
         }.getOrDefault(false)
-
-        const val SCREENSAVER_HOLD_MS = 4 * 60 * 60 * 1000L
 
         /** How often an open Control Center looks again at what it shows. */
         private const val PANEL_REFRESH_MS = 3_000L

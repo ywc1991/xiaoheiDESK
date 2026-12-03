@@ -279,6 +279,10 @@
     <string name="ss_slide_hint">每张画停留多久后自动切换；照片、名画和 U 盘画作都按这个时间来。选「不切换」就停在当前这张，下次进入屏保还是从这张开始；左右键仍可随时手动切下一张。</string>
     <string name="ss_slide_seconds">%1$d 秒</string>
     <string name="ss_slide_stay">不切换</string>
+    <string name="ss_hold">屏幕常亮</string>
+    <string name="ss_hold_hint">屏保期间保持屏幕点亮多久；到点后交给电视自己的休眠设置，由它决定关屏还是待机。选「一直亮」就一直亮到按键退出屏保。</string>
+    <string name="ss_hold_hours">%1$d 小时</string>
+    <string name="ss_hold_always">一直亮</string>
 
     <!-- Kids and Elders mode (settings/Restricted) -->
     <string name="kids_title">儿童与长辈模式</string>

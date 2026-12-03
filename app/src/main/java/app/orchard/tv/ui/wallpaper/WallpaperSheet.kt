@@ -383,6 +383,16 @@ fun WallpaperSheet(
                         },
                         XiaoheiSettings.screensaverMinutes, XiaoheiSettings::chooseScreensaverMinutes,
                     )
+                    // How long the panel stays lit before the TV's own sleep settings take over.
+                    if (Wallpapers.screensaver != ScreensaverMode.System) Choices(
+                        R.string.ss_hold, stringResource(R.string.ss_hold_hint), note,
+                        XiaoheiSettings.HOLD_HOUR_CHOICES.map {
+                            it to if (it == XiaoheiSettings.HOLD_ALWAYS)
+                                stringResource(R.string.ss_hold_always)
+                            else stringResource(R.string.ss_hold_hours, it)
+                        },
+                        XiaoheiSettings.holdHours, XiaoheiSettings::chooseHoldHours,
+                    )
                     Choices(
                         R.string.ss_back, stringResource(R.string.ss_back_choice_hint), note,
                         listOf(true to R.string.ss_back_on, false to R.string.ss_back_off),

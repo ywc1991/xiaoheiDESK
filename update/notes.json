@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "1.2.5",
+      "zh": [
+        "个性化里新增「屏幕常亮」：4 小时、12 小时、24 小时、一直亮，决定屏保亮着的时候屏幕点亮多久。",
+        "默认 4 小时，和上一版一样；到点后照旧交给电视自己的关屏或待机设置，不会一直亮到早上。",
+        "选「一直亮」就一直亮到按键退出屏保，适合把电视当画框挂着。这一项只对小黑DESK 自己的屏保有效，屏保选「系统」时不显示。"
+      ],
+      "en": [
+        "A new Keep screen on setting: 4 hours, 12 hours, 24 hours or Always, for how long the screen stays lit while the screensaver is up.",
+        "4 hours is the default, as before: once it is up, the TV's own screen-off and sleep settings take over, so the panel does not stay lit until morning.",
+        "Always stays lit until a key ends the screensaver, for hanging the TV up as a frame. It applies to xiaoheiDESK's own screensavers; with System chosen the row is not shown."
+      ]
+    },
+    {
       "v": "1.2.4",
       "zh": [
         "屏保的「切换间隔」多了「不切换」：选中后屏保停在当前这一张，一直不翻页，想换画面自己按方向键。",

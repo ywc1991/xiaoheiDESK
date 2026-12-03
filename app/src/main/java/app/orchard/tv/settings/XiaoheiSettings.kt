@@ -239,6 +239,18 @@ object XiaoheiSettings {
 
     val screensaverChoices = listOf(2, 5, 10, 20, NEVER)
 
+    /**
+     * Hours the screensaver keeps the panel on before the TV's own sleep settings take over.
+     * Holding it keeps the firmware's screensaver off ours; letting go lets the panel sleep.
+     * [HOLD_ALWAYS] keeps it lit until a key ends the screensaver.
+     */
+    var holdHours by mutableStateOf(DEFAULT_HOLD_HOURS); private set
+
+    const val HOLD_ALWAYS = 0
+
+    val HOLD_HOUR_CHOICES = listOf(4, 12, 24, HOLD_ALWAYS)
+    private const val DEFAULT_HOLD_HOURS = 4
+
     /** Which of Apple's files the aerial screensaver plays; Auto is the best this TV decodes (issues #198, #217). */
     var xiaoheiQuality by mutableStateOf(XiaoheiQuality.Auto); private set
 
@@ -305,6 +317,7 @@ object XiaoheiSettings {
         }
         backStartsScreensaver = prefs.getBoolean("back_starts_screensaver", true)
         screensaverMinutes = prefs.getInt("screensaver_minutes", DEFAULT_SCREENSAVER_MINUTES)
+        holdHours = prefs.getInt("saver_hold_hours", DEFAULT_HOLD_HOURS)
         xiaoheiQuality = XiaoheiQuality.of(prefs.getString("aerial_quality", null))
         effects = Effects.of(prefs.getString("effects", null))
         lowEnd = DeviceClass.lowEnd(app)
@@ -453,6 +466,11 @@ object XiaoheiSettings {
         screensaverMinutes = minutes
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("screensaver_minutes", minutes) }
         GuardSetup.setSystemScreensaverOff(app, minutes == NEVER)
+    }
+
+    fun chooseHoldHours(hours: Int) {
+        holdHours = hours
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("saver_hold_hours", hours) }
     }
 
     fun setPinned(inputId: String, pinned: Boolean) {
