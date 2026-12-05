@@ -368,6 +368,9 @@ fun AstroClockSaver(now: LocalDateTime, steps: SharedFlow<Int>? = null) {
                     manual = true
                     continue
                 }
+                // The wide view is over: start the close-ups from the Sun. Without this the
+                // index is still -1 (the wide-view marker) and SEQUENCE[cur] throws.
+                cur = 0
                 wantWide = false
                 shown = 0
             }

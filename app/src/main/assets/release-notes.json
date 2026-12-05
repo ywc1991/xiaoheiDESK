@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.3.0",
+      "zh": [
+        "修复星空屏保在太阳系全景结束后立即崩溃、退回小米原桌面的问题：现在会正常从太阳开始，一颗颗飞近展示。",
+        "去掉授权码：全新安装和以后的升级都直接进桌面，不再问 1314，也不需要输入任何授权码。",
+        "覆盖安装或 App 内升级完成后仍会自动打开，不用再按遥控器 HOME 键。",
+        "其他功能保持 1.2.9 不变。"
+      ],
+      "en": [
+        "Fixed a crash at the end of the solar-system opener that threw the desk back to the stock launcher: the camera now flies normally from the Sun through the worlds one by one.",
+        "The activation code is gone: fresh installs and all later updates open straight into the desk, with no 1314 and no code to enter at all.",
+        "An in-place update still opens xiaoheiDESK by itself, with no need to press Home on the remote.",
+        "Everything else stays as in 1.2.9."
+      ]
+    },
+    {
       "v": "1.2.9",
       "zh": [
         "授权码现在对升级同样生效：从旧版升级到 1.2.9 时，如果还没输入过授权码，也会先问一次 1314，输入正确才进桌面。",
