@@ -7,9 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
 /**
- * The first-install gate (owner, 1.2.8): a fresh install asks for the owner's code before the
- * desk opens. The answer is kept, so it is asked once and never again — until the app is
- * uninstalled and put on the TV afresh.
+ * The gate on this version (owner, 1.2.9): the code is asked once, before the desk opens, whether
+ * the app was installed fresh or updated from an older build. Once it has been given it is kept,
+ * so every later update opens straight into the desk. Only uninstalling the app clears the answer.
  */
 object Activation {
     private const val PREFS = "activation"
@@ -23,28 +23,19 @@ object Activation {
     /** Whether the code has been given. Read by the desk, so it is a state. */
     private var grantedState by mutableStateOf(false)
 
-    /** Whether this is a fresh install: put on the TV for the first time, never updated. */
-    private var freshState by mutableStateOf(false)
-
     private lateinit var app: Context
 
     fun init(context: Context) {
         app = context.applicationContext
         grantedState = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
-        // An install that was later updated is not a fresh one: the desk already ran on this TV.
-        freshState = !grantedState && runCatching {
-            app.packageManager.getPackageInfo(app.packageName, 0)
-                .let { it.firstInstallTime == it.lastUpdateTime }
-        }.getOrDefault(false)
     }
 
-    /** True while the desk is waiting for the code. */
-    fun pending(): Boolean = freshState && !grantedState
+    /** True until the code has been given — on a fresh install or on an update to this version. */
+    fun pending(): Boolean = !grantedState
 
-    /** The code was given: let the desk open, and never ask again. */
+    /** The code was given: let the desk open, and never ask again on any later update. */
     fun grant() {
         grantedState = true
-        freshState = false
         if (::app.isInitialized) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY, true) }
     }
 

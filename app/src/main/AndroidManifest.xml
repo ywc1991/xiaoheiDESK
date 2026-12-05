@@ -159,6 +159,16 @@
         </service>
 
         <receiver
+            android:name=".guard.UpgradeLaunchReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".update.UpdateResult"
             android:exported="false" />
 

@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "1.2.9",
+      "zh": [
+        "授权码现在对升级同样生效：从旧版升级到 1.2.9 时，如果还没输入过授权码，也会先问一次 1314，输入正确才进桌面。",
+        "授权一次之后一直有效：在 1.2.8 或 1.2.9 里输入过 1314 的电视，以后再升级都不会再问，只有卸载重装才要重新输入。",
+        "覆盖安装或 App 内升级完成后，小黑DESK 会自己打开，不用再去按遥控器 HOME 键。"
+      ],
+      "en": [
+        "The activation code now covers upgrades too: when moving from an older build to 1.2.9, the desk asks once for code 1314 if it has never been given, and opens only after the right code is entered.",
+        "One answer sticks: a TV that has already entered 1314 in 1.2.8 or 1.2.9 opens straight into the desk on every later update; only uninstalling asks again.",
+        "After an in-place update, xiaoheiDESK opens by itself — no need to press Home on the remote."
+      ]
+    },
+    {
       "v": "1.2.8",
       "zh": [
         "星空屏保换新开场：先是一整幅缓缓自转的太阳系——太阳在中心发光，行星沿着轨道运行，轨道之间飘着尘带；镜头再顺着弧线一颗颗飞近，从太阳、水星、金星、地球、月球、火星一路到外侧。",
@@ -8,7 +21,7 @@
         "太阳系全景按真实比例重排：地球与月亮大小分明，木星、土星依然是巨行星；土星在全景里也带着它的环，并且和星球一起转动。",
         "红巨星挪到画面右下角的边缘，更小更远，像一颗快要熄灭的余烬。",
         "遥控左右键依然可以手动切换星球，手动切换会直接飞过去，不用等这一轮走完。",
-        "首次安装会先问一次授权码（1314），输入正确才进桌面；授权一次之后不再打扰，重装才再问。"
+        "首次安装会先问一次授权码（1314），输入正确才进桌面；输入过一次之后就不再打扰，只有卸载重装才要重新输入。"
       ],
       "en": [
         "The star clock now opens on a whole turning solar system: the Sun burning at the centre, the planets running their orbits, a band of dust between them. The camera then flies along an arc into one world at a time, from the Sun and Mercury, Venus, the Earth and the Moon, out to Mars and beyond.",
@@ -16,7 +29,7 @@
         "The wide view keeps the true proportions: the Moon is clearly a small companion of the Earth, Jupiter and Saturn are giants, and Saturn keeps its rings even there, turning with its planet.",
         "The red giant has moved to the very edge of the sky, down in the right-hand corner: smaller and farther, like an ember about to go out.",
         "Left and right on the remote still step through the worlds by hand, and a manual step flies straight there instead of waiting for the round to end.",
-        "A fresh install asks once for the activation code (1314); the desk opens once the code is right, and the question never comes again unless the app is reinstalled."
+        "A fresh install asks once for the activation code (1314) before the desk opens. Once it has been given it is not asked again; only uninstalling asks again."
       ]
     },
     {
