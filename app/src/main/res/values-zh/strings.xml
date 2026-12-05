@@ -219,6 +219,9 @@
     <string name="pin_create_hint">4 位数字。请记好：忘了只能用电脑通过 ADB 清除。</string>
     <string name="pin_confirm">再输入一次</string>
     <string name="pin_wrong">密码不对，请重试。</string>
+    <string name="activation_enter">首次安装，请输入授权码</string>
+    <string name="activation_wrong">授权码不对，请重试。</string>
+    <string name="activation_hint">用遥控器的数字键，或下面的键盘。</string>
     <string name="pin_mismatch">两次输入的不一样，请重新设置。</string>
     <string name="pin_kind_hint">数字密码用遥控器的数字键或屏幕键盘输入；方向键密码按 4 下方向键，当着孩子输入也看不出来。</string>
     <string name="pin_kind_digits">4 位数字</string>
@@ -279,6 +282,16 @@
     <string name="ss_slide_hint">每张画停留多久后自动切换；照片、名画和 U 盘画作都按这个时间来。选「不切换」就停在当前这张，下次进入屏保还是从这张开始；左右键仍可随时手动切下一张。</string>
     <string name="ss_slide_seconds">%1$d 秒</string>
     <string name="ss_slide_stay">不切换</string>
+    <string name="ss_order">播放顺序</string>
+    <string name="ss_order_hint">屏保换图时按什么顺序挑下一张。「随机播放」每次进入屏保都从不同的画开始，一轮之内不会重复；「顺序播放」按你自己的排列走，U 盘里就是文件夹顺序。</string>
+    <string name="ss_order_random">随机播放</string>
+    <string name="ss_order_in_order">顺序播放</string>
+    <string name="ss_clock_style">时钟样式</string>
+    <string name="ss_clock_style_hint">屏保用哪种时钟：「大字时钟」是一直以来的样子；「翻页时钟」像机场翻牌，每分钟把数字翻下来；「月相挂钟」是整屏蓝色夜空，中间一轮月亮，指针走在月亮上，月亮的圆缺跟着时间走；「星空月亮」是更写实的一版：深夜蓝天，满天星点，中央一轮真正的月球——月海、环形山、坑里射出的光芒一样不少，边缘还有一层淡蓝的大气光晕，隔一会儿就有一颗流星划过。</string>
+    <string name="ss_clock_large">大字时钟</string>
+    <string name="ss_clock_flip">翻页时钟</string>
+    <string name="ss_clock_frame">月相挂钟</string>
+    <string name="ss_clock_astro">星空月亮</string>
     <string name="ss_hold">屏幕常亮</string>
     <string name="ss_hold_hint">屏保期间保持屏幕点亮多久；到点后交给电视自己的休眠设置，由它决定关屏还是待机。选「一直亮」就一直亮到按键退出屏保。</string>
     <string name="ss_hold_hours">%1$d 小时</string>

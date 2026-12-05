@@ -219,6 +219,9 @@
     <string name="pin_create_hint">Four digits. Keep it somewhere safe: if it is forgotten, only a computer over ADB can clear it.</string>
     <string name="pin_confirm">Enter It Again</string>
     <string name="pin_wrong">Wrong PIN. Try again.</string>
+    <string name="activation_enter">First install: enter the activation code</string>
+    <string name="activation_wrong">That code is not right. Try again.</string>
+    <string name="activation_hint">Use the number keys or the keypad below.</string>
     <string name="pin_mismatch">The two PINs differ. Choose one again.</string>
     <string name="pin_kind_hint">Digits come from the number keys or the keypad. Arrows are four presses of the arrow keys, and a child watching sees nothing to copy.</string>
     <string name="pin_kind_digits">Four Digits</string>
@@ -279,6 +282,16 @@
     <string name="ss_slide_hint">How long each picture stays before the next; photos, gallery and USB pictures alike. Choose Hold to keep the one on screen, and the next screensaver opens on that same picture; left/right still steps through them at any time.</string>
     <string name="ss_slide_seconds">%1$d s</string>
     <string name="ss_slide_stay">Hold</string>
+    <string name="ss_order">Play order</string>
+    <string name="ss_order_hint">Which picture comes next. Shuffle opens on a different picture every visit and never walks the same order twice; In order follows the way the pictures are arranged — the folder on the USB drive, or the gallery list.</string>
+    <string name="ss_order_random">Shuffle</string>
+    <string name="ss_order_in_order">In order</string>
+    <string name="ss_clock_style">Clock style</string>
+    <string name="ss_clock_style_hint">Which clock the screensaver draws: the large clock that has been there all along, a split-flap board that folds the minute over, a moon clock: blue sky edge to edge, a round moon in the middle, its phase following the hour; or the starfield moon, the photograph of one: a deep night sky, maria and ring mountains on the face, a thin blue halo of air around the limb, and now and then a meteor.</string>
+    <string name="ss_clock_large">Large</string>
+    <string name="ss_clock_flip">Split-flap</string>
+    <string name="ss_clock_frame">Moon clock</string>
+    <string name="ss_clock_astro">Starfield moon</string>
     <string name="ss_hold">Keep screen on</string>
     <string name="ss_hold_hint">How long the screensaver keeps the panel lit before the TV\'s own sleep settings take over. Choose Always to stay lit until a key ends the screensaver.</string>
     <string name="ss_hold_hours">%1$d h</string>

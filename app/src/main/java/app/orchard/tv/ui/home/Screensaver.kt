@@ -21,9 +21,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -36,22 +42,44 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import app.orchard.tv.MainActivity
+import app.orchard.tv.R
 import app.orchard.tv.system.SystemScreensaver
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -59,6 +87,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.apps.AppEntry
@@ -68,6 +98,11 @@ import app.orchard.tv.ui.components.diagLayer
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.ui.theme.InterDisplay
+import app.orchard.tv.settings.ClockStyle
+import app.orchard.tv.weather.Weather
+import app.orchard.tv.weather.WeatherKind
+import androidx.compose.ui.res.stringResource
 import app.orchard.tv.wallpaper.XiaoheiStream
 import app.orchard.tv.wallpaper.Xiaohei
 import app.orchard.tv.wallpaper.XiaoheiSet
@@ -90,6 +125,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -151,13 +189,25 @@ fun Screensaver(visible: Boolean, apps: List<AppEntry>, now: LocalDateTime, skip
                 ScreensaverMode.Usb -> if (artFailed) PhotoSaver(now, skips.steps) else ArtSaver(
                     ArtGallery.Source.Usb, now, skips.steps, onUnavailable = { artFailed = true },
                 )
-                ScreensaverMode.Clock, ScreensaverMode.System -> ClockSaver(apps, now)
+                ScreensaverMode.Clock -> when (XiaoheiSettings.clockStyle) {
+                    ClockStyle.Flip -> FlipClockSaver(now)
+                    ClockStyle.Frame -> FrameClockSaver(now)
+                    // The starfield clock takes left / right to step through the celestial bodies.
+                    ClockStyle.Astro -> AstroClockSaver(now, skips.steps)
+                    ClockStyle.Large -> ClockSaver(apps, now)
+                }
+                ScreensaverMode.System -> ClockSaver(apps, now)
                 ScreensaverMode.Videos -> if (videosFailed) PhotoSaver(now, skips.steps) else VideoSaver(skips.steps, onUnavailable = { videosFailed = true })
             }
             // A thin white mat over the picture's edge, so the screen reads as a framed print (owner).
             // Drawn above every saver mode and clear of the player, so it cannot disturb decoding.
-            // The art saver draws its own, hugging the painting, so it is left out here.
-            if (Wallpapers.screensaver != ScreensaverMode.Gallery && Wallpapers.screensaver != ScreensaverMode.Usb) PictureFrame()
+            // The art saver draws its own, hugging the painting, so it is left out here; so are the
+            // two clock styles that bring their own frame — the flap board has none, and the wall
+            // clock's square is the frame (owner, 1.2.6).
+            val ownFrame = Wallpapers.screensaver == ScreensaverMode.Gallery ||
+                Wallpapers.screensaver == ScreensaverMode.Usb ||
+                (Wallpapers.screensaver == ScreensaverMode.Clock && XiaoheiSettings.clockStyle != ClockStyle.Large)
+            if (!ownFrame) PictureFrame()
         }
     }
 }
@@ -205,14 +255,16 @@ class ScreensaverSkips {
     private val flow = MutableSharedFlow<Int>(extraBufferCapacity = 8)
     val steps: SharedFlow<Int> get() = flow
 
-    /** True if the screensaver took [event], both its down and its up. The clock has nothing to step through. */
+    /** True if the screensaver took [event], both its down and its up. Only the starfield clock
+     * steps through anything in Clock mode; the other clocks let left / right wake the screen. */
     fun onKey(event: KeyEvent): Boolean {
         val step = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> -1
             KeyEvent.KEYCODE_DPAD_RIGHT -> 1
             else -> return false
         }
-        if (Wallpapers.screensaver == ScreensaverMode.Clock) return false
+        if (Wallpapers.screensaver == ScreensaverMode.Clock &&
+            XiaoheiSettings.clockStyle != ClockStyle.Astro) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) flow.tryEmit(step)
         return true
     }
@@ -766,15 +818,17 @@ private fun ArtSaver(
     val holding = XiaoheiSettings.artSlideSeconds == XiaoheiSettings.ART_SLIDE_STAY
 
     // Load the source once. A failure or an empty library hands over to the photo screensaver.
-    // The museum's paintings are shuffled, so each visit starts somewhere else and the screensaver
-    // never walks the same order twice (owner); the owner's own USB folders keep their order, which
-    // is how they arranged them. A warmed list from before the saver opened is used first, so the
-    // drive is not scanned a second time and the first frame is already decoded — no black gap.
+    // Shuffled by default (owner, 1.2.6): each visit opens on a different painting and never walks
+    // the same order twice. In order follows the list as it is — the folder order the owner arranged
+    // on the USB drive. A warmed list from before the saver opened is used first, so the drive is
+    // not scanned a second time and the first frame is already decoded — no black gap.
     // Hold is the exception to the shuffle: open on the painting left on screen last time.
     LaunchedEffect(source) {
         val warmed = ArtPrefetch.take(source)
-        val list = warmed?.first
-            ?: if (source == ArtGallery.Source.Online) ArtGallery.online(context).shuffled() else ArtGallery.usb()
+        val list = warmed?.first ?: run {
+            val all = if (source == ArtGallery.Source.Online) ArtGallery.online(context) else ArtGallery.usb()
+            if (XiaoheiSettings.saverShuffle) all.shuffled() else all
+        }
         if (list.isEmpty()) {
             onUnavailable()
         } else {
@@ -993,9 +1047,11 @@ private object ArtPrefetch {
         val density = context.resources.displayMetrics.density
         val insetPx = if (framed && fitted) 22f * density else 0f
         val (w, h) = if (fitted) artCanvasPx(insetPx) else Wallpapers.screenW to Wallpapers.screenH
-        // Scan and decode off the main thread, exactly as the live saver does.
+        // Scan and decode off the main thread, exactly as the live saver does. Shuffled here with
+        // the same rule the saver uses, so the frame decoded ahead belongs to the picture it opens on.
         val found = withContext(Dispatchers.IO) {
-            if (src == ArtGallery.Source.Online) ArtGallery.online(context).shuffled() else ArtGallery.usb()
+            val all = if (src == ArtGallery.Source.Online) ArtGallery.online(context) else ArtGallery.usb()
+            if (XiaoheiSettings.saverShuffle) all.shuffled() else all
         }
         if (found.isEmpty()) return
         val decoded = decodeArtFile(found[0].file, fitted, w, h) ?: return
@@ -1158,10 +1214,13 @@ private fun PhotoSaver(
 ) {
     val reduced = LocalReducedMotion.current
     val pool = remember(Wallpapers.items) {
-        // The owner's own photos when there are any, else the daily ones (issue #27).
+        // The owner's own photos when there are any, else the daily ones (issue #27), else the
+        // pictures built in. Shuffled by default so a visit never opens on the same photo twice;
+        // in order keeps the arrangement the owner made (owner, 1.2.6).
         val pictures = Wallpapers.items.filter { it.kind == WallpaperKind.Photo }
             .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Daily } }
-        val rest = (pictures.ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Builtin } }).shuffled()
+            .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Builtin } }
+        val rest = if (XiaoheiSettings.saverShuffle) pictures.shuffled() else pictures
         if (first == null) rest else listOf(first) + rest.filter { it.id != first.id }
     }
     // A Hold screensaver opens on the picture it last rested on, instead of a fresh shuffle. The
@@ -1271,3 +1330,510 @@ private fun ClockSaver(apps: List<AppEntry>, now: LocalDateTime) {
 }
 
 private data class Scene(val light: ImageBitmap?, val x: Float, val y: Float)
+
+/** Inter's cap height, as a fraction of the em: a digit's ink is this tall at any size. */
+private const val CAP_HEIGHT = 0.7275f
+
+/** How long one split-flap fold takes: the old half falls, then the new one lands. */
+private const val FLIP_MS = 520
+
+/**
+ * The split-flap clock (owner, 1.2.6), after Halo TV's screensaver: four white digits on black, cut
+ * across their own middle, with the date, the place and the weather small underneath. When the
+ * minute turns, each digit's old bottom half folds down and the new top half drops into place.
+ *
+ * 24-hour: a flap board has four cards and no room for AM or PM, and 12-hour would make 03:12 and
+ * 15:12 look the same on a screen you glance at.
+ */
+@Composable
+private fun FlipClockSaver(now: LocalDateTime) {
+    val reduced = LocalReducedMotion.current
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val hPx = constraints.maxHeight.toFloat()
+        // The digits' ink is this tall; the tile is exactly the ink, so the cut at its middle is the
+        // cut through the digit's middle.
+        val inkPx = hPx * 0.40f
+        val style = remember(inkPx, density) {
+            TextStyle(
+                fontFamily = InterDisplay,
+                fontWeight = FontWeight.W700,
+                // toSp keeps the pixel size when the TV has its own font scale.
+                fontSize = with(density) { (inkPx / CAP_HEIGHT).toSp() },
+                letterSpacing = (-0.045).em,
+                // Tabular figures: every digit the same advance, so the four cards line up.
+                fontFeatureSettings = "tnum",
+                color = Color(0xFFF8F8F6),
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            )
+        }
+        val layouts = remember(style) {
+            (0..9).associate { d -> d.digitToChar() to measurer.measure(AnnotatedString(d.toString()), style) }
+        }
+        val tileWPx = layouts.values.maxOf { it.size.width }.toFloat()
+        val baseline = layouts.getValue('0').firstBaseline
+        val tileW = with(density) { tileWPx.toDp() }
+        val tileH = with(density) { inkPx.toDp() }
+        val baselineOffset = inkPx - baseline
+        val gap = with(density) { (inkPx * 0.16f).toDp() }
+        val digits = buildString(4) {
+            append(now.hour.toString().padStart(2, '0'))
+            append(now.minute.toString().padStart(2, '0'))
+        }
+        val caption = flipCaption(now)
+
+        Column(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.height(tileH)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    digits.forEachIndexed { i, c ->
+                        FlipTile(c, layouts, tileW, tileH, baselineOffset, !reduced, key = i)
+                    }
+                }
+                // The seam the two halves meet at, drawn over the cards: a hair lighter than black,
+                // so it reads as a cut across the white digits and as a faint line in the gaps.
+                Box(
+                    Modifier.matchParentSize().drawBehind {
+                        drawRect(
+                            Color(0xFF23242A),
+                            topLeft = Offset(0f, size.height / 2f - 1f),
+                            size = Size(size.width, 2f),
+                        )
+                    },
+                )
+            }
+            Spacer(Modifier.height(with(density) { (hPx * 0.10f).toDp() }))
+            BasicText(
+                caption,
+                style = Type.Callout.copy(
+                    color = Color(0xFF8B8B94),
+                    letterSpacing = 0.08.em,
+                    fontSize = with(density) { (hPx * 0.0205f).toSp() },
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * One card of the split-flap board: the digit's ink in a tile, split at its middle. On a change the
+ * old bottom half folds away about the seam and the new top half drops down onto it; the halves
+ * that stay put are drawn underneath, the old top above and the new bottom below.
+ */
+@Composable
+private fun FlipTile(
+    ch: Char,
+    layouts: Map<Char, TextLayoutResult>,
+    tileW: Dp,
+    tileH: Dp,
+    baselineOffset: Float,
+    animate: Boolean,
+    key: Int,
+) {
+    var shown by remember(key) { mutableStateOf(ch) }
+    var previous by remember(key) { mutableStateOf(ch) }
+    val fold = remember(key) { Animatable(180f) }
+    LaunchedEffect(key, ch) {
+        if (ch == shown) return@LaunchedEffect
+        if (!animate) {
+            shown = ch
+            previous = ch
+            fold.snapTo(180f)
+            return@LaunchedEffect
+        }
+        previous = shown
+        shown = ch
+        fold.snapTo(0f)
+        fold.animateTo(180f, tween(FLIP_MS, easing = LinearEasing))
+        // Once landed, the still top half is the new digit too, so nothing can be seen of the old.
+        previous = ch
+    }
+    val t = fold.value
+    val dens = LocalDensity.current
+    val wPx = with(dens) { tileW.toPx() }
+    val hPx = with(dens) { tileH.toPx() }
+
+    fun DrawScope.digit(c: Char, y: Float) {
+        val l = layouts[c] ?: return
+        drawText(l, topLeft = Offset((wPx - l.size.width) / 2f, y))
+    }
+
+    Box(Modifier.width(tileW).height(tileH)) {
+        Canvas(Modifier.matchParentSize()) {
+            clipRect(bottom = size.height / 2f) { digit(previous, baselineOffset) }
+        }
+        Canvas(Modifier.matchParentSize()) {
+            clipRect(top = size.height / 2f) { digit(shown, baselineOffset) }
+        }
+        if (t < 90f) {
+            // The old bottom half, hinged on the seam, falling away from the viewer.
+            Canvas(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .width(tileW)
+                    .height(tileH / 2)
+                    .graphicsLayer {
+                        rotationX = -t
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        cameraDistance = 18f * dens.density
+                    }
+                    .clipToBounds(),
+            ) { digit(previous, baselineOffset - hPx / 2f) }
+        } else if (t < 180f) {
+            // The new top half, hinged on the seam, landing from above.
+            Canvas(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .width(tileW)
+                    .height(tileH / 2)
+                    .graphicsLayer {
+                        rotationX = 180f - t
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        cameraDistance = 18f * dens.density
+                    }
+                    .clipToBounds(),
+            ) { digit(shown, baselineOffset) }
+        }
+    }
+}
+
+/** The line under the flap board: the date, the place, the temperature, the sky. */
+@Composable
+private fun flipCaption(now: LocalDateTime): String {
+    val weather = Weather.now
+    val parts = mutableListOf(dateText(now))
+    Weather.place?.let { parts += it }
+    if (weather != null) {
+        parts += "${weather.celsius}°"
+        parts += weatherKindText(weather.kind)
+    }
+    return parts.joinToString("  ·  ")
+}
+
+/**
+ * The moon clock (owner, 1.2.6): no frame at all — a bright, hazy blue sky runs edge to edge, a
+ * powdery moon hangs dead centre, and its phase follows the hour, fullest at midnight and new at
+ * noon.
+ *
+ * Drawn to look like a photograph rather than a diagram: the moon is a pale, grainy disc with a soft
+ * halo bleeding into the sky, its dark side barely darker than the blue around it, so the two meet
+ * in fog instead of at a line. The hands are thin tapered blades in a dusty blue-grey, the colour a
+ * shadow takes on that much white.
+ */
+@Composable
+private fun FrameClockSaver(now: LocalDateTime) {
+    // `now` moves once a minute; the second hand keeps its own tick.
+    var tick by remember { mutableStateOf(now) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            tick = LocalDateTime.now()
+            delay(1_000L - System.currentTimeMillis() % 1_000L)
+        }
+    }
+    val t = tick
+    val hours = (t.hour % 12) + t.minute / 60f + t.second / 3600f
+    val minutes = t.minute + t.second / 60f
+    val seconds = t.second + t.nano / 1_000_000_000f
+    // Midnight is the full moon, noon the new one: the disc is fullest when a moon would be out.
+    val phase = ((t.hour + t.minute / 60f + 12f) % 24f) / 24f
+    val surface = remember { moonSurface() }
+    val grain = remember { moonGrain() }
+    val grainBrush = remember(grain) {
+        ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated))
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = minOf(maxWidth, maxHeight)
+        val radius = side * 0.305f
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val c = Offset(w / 2f, h * 0.50f)
+            val r = radius.toPx()
+            val waxing = phase < 0.5f
+
+            // The sky: a bright, slightly humid blue, lighter at the top like a high overcast.
+            drawRect(
+                Brush.verticalGradient(
+                    0.00f to Color(0xFF3E739B),
+                    0.45f to Color(0xFF2F5F85),
+                    1.00f to Color(0xFF234A6C),
+                    startY = 0f,
+                    endY = h,
+                ),
+            )
+            // Two drifts of haze, so the blue is not a flat wash.
+            drawCircle(
+                Brush.radialGradient(
+                    0.00f to Color(0x16FFFFFF),
+                    1.00f to Color(0x00FFFFFF),
+                    center = Offset(w * 0.16f, h * 0.12f),
+                    radius = h * 0.85f,
+                ),
+                radius = h * 0.85f,
+                center = Offset(w * 0.16f, h * 0.12f),
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    0.00f to Color(0x11FFFFFF),
+                    1.00f to Color(0x00FFFFFF),
+                    center = Offset(w * 0.88f, h * 0.92f),
+                    radius = h * 0.70f,
+                ),
+                radius = h * 0.70f,
+                center = Offset(w * 0.88f, h * 0.92f),
+            )
+
+            // The halo: a wide, faint bloom first, then a bright one hugging the limb. This is what
+            // makes the disc sit in weather rather than on a background.
+            // One wide wash for the air around it, then the glow that leaves the limb: brightest
+            // right at the edge and thinning outward with no ring of its own.
+            drawCircle(
+                Brush.radialGradient(
+                    0.00f to Color(0x0CFFFFFF),
+                    0.62f to Color(0x12FFFFFF),
+                    0.82f to Color(0x0CFFFFFF),
+                    1.00f to Color(0x00FFFFFF),
+                    center = c,
+                    radius = r * 2.10f,
+                ),
+                radius = r * 2.10f,
+                center = c,
+            )
+            drawCircle(
+                Brush.radialGradient(
+                    0.00f to Color(0x00FFFFFF),
+                    0.685f to Color(0x00FFFFFF),
+                    0.745f to Color(0x99FFFFFF),
+                    0.795f to Color(0x4DFFFFFF),
+                    0.865f to Color(0x1FFFFFFF),
+                    0.935f to Color(0x0AFFFFFF),
+                    1.00f to Color(0x00FFFFFF),
+                    center = c,
+                    radius = r * 1.36f,
+                ),
+                radius = r * 1.36f,
+                center = c,
+            )
+
+            // The dark side: barely a shade deeper than the sky, so the two meet in fog.
+            drawCircle(Color(0x11081E32), r, c)
+
+            // The lit side: pale and matte, lit from the sun's side so the far limb falls away.
+            val lit = moonPath(c, r, phase)
+            drawPath(
+                lit,
+                Brush.radialGradient(
+                    0.00f to Color(0xFFFFFEF9),
+                    0.46f to Color(0xFFF1EDE2),
+                    0.78f to Color(0xFFD6D1C3),
+                    1.00f to Color(0xFFB6B0A1),
+                    center = Offset(c.x + (if (waxing) r * 0.30f else -r * 0.30f), c.y - r * 0.28f),
+                    radius = r * 1.45f,
+                ),
+            )
+            clipPath(lit) {
+                // The face is a map, not a wash: fractal rock with the maria sunk into it, drawn
+                // once into a texture and laid over the lit disc.
+                drawImage(
+                    surface,
+                    dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()),
+                    dstSize = IntSize((r * 2f).roundToInt(), (r * 2f).roundToInt()),
+                    filterQuality = FilterQuality.Medium,
+                    alpha = 0.68f,
+                )
+                // A powder of grain on top, so the surface does not look printed.
+                drawRect(grainBrush, alpha = 0.42f)
+            }
+            // The limb falls away a little: the last turn from disc to sphere.
+            clipPath(lit) {
+                drawCircle(
+                    Brush.radialGradient(
+                        0.00f to Color(0x00000000),
+                        0.62f to Color(0x00000000),
+                        1.00f to Color(0x1C000000),
+                        center = c,
+                        radius = r,
+                    ),
+                    radius = r,
+                    center = c,
+                )
+            }
+            // A hair of light along the edge, so the lit face does not end like cut paper.
+            drawPath(lit, Color(0xFFDAD5C7).copy(alpha = 0.40f), style = Stroke(width = r * 0.008f))
+            // No line is drawn at the terminator or the limb: the lit face simply ends, the way a
+            // real moon's does, and the halo carries the edge.
+
+            // Hands: tapered blades in a dusty blue-grey, with the softest shadow under them.
+            fun hand(degrees: Float, length: Float, halfW: Float, tail: Float, tint: Color) {
+                rotate(degrees, pivot = c) {
+                    val p = handPath(c, length, halfW, tail)
+                    drawPath(
+                        Path().apply { addPath(p, Offset(halfW * 0.7f, halfW * 0.9f)) },
+                        Color(0x1F2B5A80),
+                    )
+                    drawPath(p, tint)
+                }
+            }
+            hand(hours * 30f, r * 0.46f, r * 0.021f, r * 0.08f, Color(0xFF334F6B))
+            hand(minutes * 6f, r * 0.72f, r * 0.015f, r * 0.09f, Color(0xFF3F6485))
+            hand(seconds * 6f, r * 0.52f, r * 0.0034f, r * 0.10f, Color(0xFF7C9BB5))
+            // The hub: a dusty cap with a pale pin of light, as on a real wall clock.
+            drawCircle(Color(0x38FFFFFF), r * 0.026f, c)
+            drawCircle(Color(0xFF334F6B), r * 0.019f, c)
+            drawCircle(Color(0xFFF3F2EC), r * 0.006f, c)
+        }
+    }
+}
+
+/**
+ * The moon's face, built once: broad drifts of tone with the near side's maria sunk into them, kept
+ * low in contrast so the disc reads as chalk and shadow rather than as a printed map.
+ */
+private fun moonSurface(size: Int = 512): ImageBitmap {
+    val rnd = Random(20261203)
+    val octaves = intArrayOf(3, 7, 15, 31, 63).map { n ->
+        n to FloatArray((n + 1) * (n + 1)) { rnd.nextFloat() }
+    }
+    fun sample(g: FloatArray, n: Int, x: Float, y: Float): Float {
+        val fx = x * n
+        val fy = y * n
+        val x0 = fx.toInt().coerceIn(0, n - 1)
+        val y0 = fy.toInt().coerceIn(0, n - 1)
+        val tx = fx - x0
+        val ty = fy - y0
+        val sx = tx * tx * (3f - 2f * tx)
+        val sy = ty * ty * (3f - 2f * ty)
+        val w = n + 1
+        val a = g[y0 * w + x0]
+        val b = g[y0 * w + x0 + 1]
+        val c = g[(y0 + 1) * w + x0]
+        val d = g[(y0 + 1) * w + x0 + 1]
+        return (a + (b - a) * sx) * (1f - sy) + (c + (d - c) * sx) * sy
+    }
+    // The maria of the near side: x, y, radius, depth.
+    val maria = listOf(
+        floatArrayOf(0.55f, 0.30f, 0.20f, 0.46f),
+        floatArrayOf(0.66f, 0.43f, 0.14f, 0.40f),
+        floatArrayOf(0.47f, 0.52f, 0.17f, 0.38f),
+        floatArrayOf(0.62f, 0.63f, 0.12f, 0.32f),
+        floatArrayOf(0.40f, 0.36f, 0.18f, 0.34f),
+        floatArrayOf(0.73f, 0.34f, 0.10f, 0.28f),
+        floatArrayOf(0.34f, 0.58f, 0.13f, 0.28f),
+        floatArrayOf(0.56f, 0.73f, 0.10f, 0.24f),
+        floatArrayOf(0.26f, 0.28f, 0.12f, 0.22f),
+    )
+    val px = IntArray(size * size)
+    for (y in 0 until size) {
+        val v = y.toFloat() / size
+        for (x in 0 until size) {
+            val u = x.toFloat() / size
+            var n = 0f
+            var amp = 0.55f
+            var sum = 0f
+            for ((freq, g) in octaves) {
+                n += sample(g, freq, u, v) * amp
+                sum += amp
+                amp *= 0.55f
+            }
+            val grain = n / sum - 0.5f
+            val dx = u - 0.5f
+            val dy = v - 0.5f
+            val dist = (dx * dx + dy * dy) * 4f
+            // Chalk: pale, softly uneven, a shade heavier toward the limb.
+            var shade = 0.93f + grain * 0.16f - dist * 0.07f
+            for (m in maria) {
+                val mx = (u - m[0]) / m[2]
+                val my = (v - m[1]) / m[2]
+                val d = mx * mx + my * my
+                if (d < 1f) {
+                    val f = 1f - d
+                    shade -= m[3] * f * f * 0.46f
+                }
+            }
+            val g8 = (shade.coerceIn(0.55f, 1f) * 255f).roundToInt()
+            px[y * size + x] = android.graphics.Color.argb(255, g8, g8, (g8 * 0.985f).roundToInt())
+        }
+    }
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    bmp.setPixels(px, 0, size, 0, 0, size, size)
+    return bmp.asImageBitmap()
+}
+
+/** A tile of fine grain: the powdery surface of the moon, repeated over the lit disc. */
+private fun moonGrain(size: Int = 240): ImageBitmap {
+    val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(out)
+    val paint = android.graphics.Paint()
+    val rnd = Random(11)
+    repeat(size * 34) {
+        val dark = rnd.nextBoolean()
+        val a = rnd.nextInt(16) + 5
+        paint.color = if (dark) {
+            android.graphics.Color.argb(a, 96, 100, 106)
+        } else {
+            android.graphics.Color.argb(a, 255, 255, 255)
+        }
+        canvas.drawCircle(rnd.nextFloat() * size, rnd.nextFloat() * size, rnd.nextFloat() * 1.3f + 0.25f, paint)
+    }
+    return out.asImageBitmap()
+}
+
+/**
+ * One hand: widest at the hub, tapering to a rounded tip, with a short tail past the centre so the
+ * blade looks balanced rather than pinned on.
+ */
+internal fun handPath(c: Offset, length: Float, halfW: Float, tail: Float): Path {
+    val tipW = halfW * 0.58f
+    val tip = c.y - length
+    return Path().apply {
+        moveTo(c.x - halfW, c.y)
+        lineTo(c.x - tipW, tip + tipW)
+        quadraticTo(c.x - tipW, tip, c.x, tip)
+        quadraticTo(c.x + tipW, tip, c.x + tipW, tip + tipW)
+        lineTo(c.x + halfW, c.y)
+        lineTo(c.x, c.y + tail)
+        close()
+    }
+}
+
+/**
+ * The lit part of the moon as one closed path: the half of the disc on the lit side, closed by half
+ * of the terminator ellipse. The ellipse is the full width at the quarters and a bare line at the
+ * new and full moons, bulging toward the lit limb on a crescent and away from it on a gibbous.
+ */
+internal fun moonPath(c: Offset, r: Float, phase: Float): Path {
+    val p = ((phase % 1f) + 1f) % 1f
+    val waxing = p < 0.5f
+    val k = cos((p * 2f * PI.toFloat()))
+    val a = r * abs(k)
+    val disc = Rect(c.x - r, c.y - r, c.x + r, c.y + r)
+    val term = Rect(c.x - a, c.y - r, c.x + a, c.y + r)
+    // 270° is the top of the disc, 90° its bottom, 0° its right edge.
+    val limb = if (waxing) 180f else -180f
+    val bulge = if (k > 0f) -limb else limb
+    return Path().apply {
+        moveTo(c.x, c.y - r)
+        arcTo(disc, 270f, limb, false)
+        arcTo(term, 90f, bulge, false)
+        close()
+    }
+}
+
+/** The sky in a word, for the flap board's caption. */
+@Composable
+private fun weatherKindText(kind: WeatherKind): String = stringResource(
+    when (kind) {
+        WeatherKind.Clear -> R.string.wx_clear
+        WeatherKind.PartlyCloudy -> R.string.wx_partly_cloudy
+        WeatherKind.Cloudy -> R.string.wx_cloudy
+        WeatherKind.Fog -> R.string.wx_fog
+        WeatherKind.Rain -> R.string.wx_rain
+        WeatherKind.Snow -> R.string.wx_snow
+        WeatherKind.Thunder -> R.string.wx_thunder
+    },
+)

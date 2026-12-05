@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import app.orchard.tv.R
 import app.orchard.tv.settings.XiaoheiSettings
 import app.orchard.tv.settings.ArtScope
+import app.orchard.tv.settings.ClockStyle
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.settings.FocusStyle
@@ -130,6 +131,7 @@ fun WallpaperSheet(
     warm: Boolean = false,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     var phoneUrl by remember { mutableStateOf<String?>(null) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
 
@@ -141,7 +143,12 @@ fun WallpaperSheet(
         if (!visible) return@LaunchedEffect
         val url = withContext(Dispatchers.IO) { PhoneServer.start(context) }
         phoneUrl = url
-        qr = url?.let { withContext(Dispatchers.Default) { PhoneServer.qr(it).asImageBitmap() } }
+        qr = url?.let {
+            // Small enough that the card, its title, the note and the address all fit inside the
+            // sheet: the code is 190dp, the words below it take about 100dp of the 330dp there is.
+            val px = with(density) { 190.dp.toPx() }.toInt()
+            withContext(Dispatchers.Default) { PhoneServer.qr(it, px).asImageBitmap() }
+        }
     }
 
     val shown = remember { MutableTransitionState(false) }
@@ -303,6 +310,17 @@ fun WallpaperSheet(
                         },
                         note, first = true,
                     ) { ScreensaverChoice(onStartScreensaver) }
+                    // Which clock the Clock screensaver draws (owner, 1.2.6).
+                    if (Wallpapers.screensaver == ScreensaverMode.Clock) Choices(
+                        R.string.ss_clock_style, stringResource(R.string.ss_clock_style_hint), note,
+                        listOf(
+                            ClockStyle.Large to R.string.ss_clock_large,
+                            ClockStyle.Flip to R.string.ss_clock_flip,
+                            ClockStyle.Frame to R.string.ss_clock_frame,
+                            ClockStyle.Astro to R.string.ss_clock_astro,
+                        ),
+                        XiaoheiSettings.clockStyle, XiaoheiSettings::chooseClockStyle,
+                    )
                     // Only the qualities this TV can play; a 1080p-only TV has nothing to choose.
                     val qualities = remember { XiaoheiFormats.supported(context) }
                     if (qualities.size > 1) {
@@ -362,6 +380,17 @@ fun WallpaperSheet(
                             else stringResource(R.string.ss_slide_seconds, it)
                         },
                         XiaoheiSettings.artSlideSeconds, XiaoheiSettings::chooseArtSlideSeconds,
+                    )
+                    // Shuffled or the owner's own arrangement (owner, 1.2.6): USB folders used to walk
+                    // their folder order, which read as the same slideshow every night.
+                    if (Wallpapers.screensaver == ScreensaverMode.Photos ||
+                        Wallpapers.screensaver == ScreensaverMode.Gallery || Wallpapers.screensaver == ScreensaverMode.Usb) Choices(
+                        R.string.ss_order, stringResource(R.string.ss_order_hint), note,
+                        listOf(
+                            true to R.string.ss_order_random,
+                            false to R.string.ss_order_in_order,
+                        ),
+                        XiaoheiSettings.saverShuffle, XiaoheiSettings::chooseSaverShuffle,
                     )
                     // The firmware's screensaver starts on the firmware's timer: xiaoheiDESK's delay
                     // did nothing there, and Xiaomi's 1 minute came before the 5 chosen (issue #675).
@@ -794,9 +823,12 @@ private fun ScreensaverChoice(onStart: () -> Unit) {
 
 @Composable
 private fun PhoneCard(url: String?, qr: ImageBitmap?) {
-    Column(Modifier.width(220.dp).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val density = LocalDensity.current
+    Column(Modifier.width(210.dp).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The white card is exactly as large as the code, so the modules are never resampled.
+        val codeSide = qr?.let { with(density) { it.width.toDp() } } ?: 150.dp
         Box(
-            Modifier.size(176.dp).smoothBackground(Color.White, 18.dp).padding(14.dp),
+            Modifier.size(codeSide + 20.dp).smoothBackground(Color.White, 18.dp).padding(10.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (qr != null) {

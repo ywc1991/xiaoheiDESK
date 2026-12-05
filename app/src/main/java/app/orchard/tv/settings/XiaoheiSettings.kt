@@ -45,6 +45,18 @@ enum class ArtScope(val key: String) {
     }
 }
 
+/**
+ * Which clock the Clock screensaver draws (owner, 1.2.6): the large clock that has been there since
+ * 1.0, a split-flap board (Halo TV's screensaver), or a square wall clock with a glowing dial.
+ */
+enum class ClockStyle(val key: String) {
+    Large("large"), Flip("flip"), Frame("frame"), Astro("astro");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Large
+    }
+}
+
 enum class UiSounds(val key: String) {
     Tv("tv"), Xiaohei("aerial"), Off("off");
 
@@ -135,11 +147,21 @@ object XiaoheiSettings {
     /** Which museum paintings the gallery screensaver draws from (owner, 1.1.20). */
     var artScope by mutableStateOf(ArtScope.All); private set
 
+    /** Which clock the Clock screensaver draws (owner, 1.2.6). */
+    var clockStyle by mutableStateOf(ClockStyle.Large); private set
+
     /** Seconds each screensaver picture (photos, gallery, USB) stays before advancing. */
     private var chosenArtSlideSeconds by mutableIntStateOf(DEFAULT_ART_SLIDE_SECONDS)
 
     /** The picture-advance interval in seconds, one of [ART_SLIDE_SECONDS]. */
     val artSlideSeconds: Int get() = chosenArtSlideSeconds
+
+    /**
+     * Which picture comes next: shuffled (the default, so a visit never opens on the same picture
+     * twice and never walks the same order twice) or in the owner's own arrangement — the folder
+     * order on a USB drive, the gallery's list for photos (owner, 1.2.6).
+     */
+    var saverShuffle by mutableStateOf(true); private set
 
     /**
      * The picture a "Hold" (no-switch) screensaver last rested on, per source. Stored as a stable
@@ -297,8 +319,11 @@ object XiaoheiSettings {
         showDeskCat = prefs.getBoolean("show_desk_cat", true)
         artFitWhole = prefs.getBoolean("art_fit_whole", true)
         artScope = ArtScope.of(prefs.getString("art_scope", null))
+        clockStyle = ClockStyle.of(prefs.getString("clock_style", null))
         chosenArtSlideSeconds = prefs.getInt("art_slide_seconds", DEFAULT_ART_SLIDE_SECONDS)
             .takeIf { it in ART_SLIDE_SECONDS } ?: DEFAULT_ART_SLIDE_SECONDS
+        // Off only when the owner asked for the arrangement they made; shuffled is the default.
+        saverShuffle = prefs.getBoolean("saver_shuffle", true)
         lastHoldPhoto = prefs.getString("saver_hold_photo", null)
         lastHoldGallery = prefs.getString("saver_hold_gallery", null)
         lastHoldUsb = prefs.getString("saver_hold_usb", null)
@@ -411,10 +436,20 @@ object XiaoheiSettings {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("art_scope", scope.key) }
     }
 
+    fun chooseClockStyle(style: ClockStyle) {
+        clockStyle = style
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("clock_style", style.key) }
+    }
+
     fun chooseArtSlideSeconds(seconds: Int) {
         if (seconds !in ART_SLIDE_SECONDS) return
         chosenArtSlideSeconds = seconds
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("art_slide_seconds", seconds) }
+    }
+
+    fun chooseSaverShuffle(on: Boolean) {
+        saverShuffle = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("saver_shuffle", on) }
     }
 
     fun chooseCornerAutoPeek(on: Boolean) {

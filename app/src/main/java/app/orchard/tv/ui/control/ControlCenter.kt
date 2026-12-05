@@ -413,6 +413,7 @@ private fun MainPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean, 
 @Composable
 private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val first = remember { FocusRequester() }
     LaunchedEffect(takeFocus) {
         if (!takeFocus) return@LaunchedEffect
@@ -426,7 +427,9 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
     LaunchedEffect(Unit) {
         val ip = PhoneServer.lanAddress(context)
         val url = "${Updates.RELEASE_PAGE}?v=${Updates.current}&f=${BuildConfig.FLAVOR}" + (ip?.let { "&tv=$it" } ?: "")
-        qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
+        // Sized for the box it goes in, so the modules land on whole pixels.
+        val px = with(density) { 132.dp.toPx() }.toInt()
+        qr = withContext(Dispatchers.Default) { PhoneServer.qr(url, px).asImageBitmap() }
     }
     Column {
         MenuRow(
@@ -475,7 +478,9 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
         Column(Modifier.padding(horizontal = 14.dp)) {
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(104.dp).smoothBackground(Color.White, 12.dp).padding(8.dp)) {
+                // The card takes exactly the code's own size, so nothing resamples the modules.
+                val codeSide = qr?.let { with(density) { it.width.toDp() } } ?: 132.dp
+                Box(Modifier.size(codeSide + 10.dp).smoothBackground(Color.White, 12.dp).padding(5.dp)) {
                     qr?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize()) }
                 }
                 Spacer(Modifier.width(16.dp))
@@ -566,6 +571,7 @@ private fun UpdateNotes(notes: List<ReleaseNotes>) {
 @Composable
 private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.content.Intent) -> Unit) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val first = remember { FocusRequester() }
     LaunchedEffect(takeFocus) {
         if (!takeFocus) return@LaunchedEffect
@@ -579,7 +585,8 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
     LaunchedEffect(Unit) {
         val ip = PhoneServer.lanAddress(context)
         val url = "https://aerial.qust.me/update/#setup=1&v=${Updates.upstream}&f=${BuildConfig.FLAVOR}" + (ip?.let { "&tv=$it" } ?: "")
-        qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
+        val px = with(density) { 132.dp.toPx() }.toInt()
+        qr = withContext(Dispatchers.Default) { PhoneServer.qr(url, px).asImageBitmap() }
     }
     Column {
         MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_setup_title), focusRequester = first, onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Main) })
@@ -588,7 +595,8 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
         home?.let { MenuRow(Glyph.Check, stringResource(R.string.cc_setup_home), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = "›") }
         revival?.let { MenuRow(Glyph.Moon, stringResource(R.string.cc_setup_revival), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_revival_where) + " ›") }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp)) {
-            Box(Modifier.size(104.dp).smoothBackground(Color.White, 12.dp).padding(8.dp)) {
+            val codeSide = qr?.let { with(density) { it.width.toDp() } } ?: 132.dp
+            Box(Modifier.size(codeSide + 10.dp).smoothBackground(Color.White, 12.dp).padding(5.dp)) {
                 qr?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize()) }
             }
             Spacer(Modifier.width(16.dp))

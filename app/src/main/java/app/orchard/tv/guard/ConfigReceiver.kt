@@ -6,6 +6,7 @@ import android.content.Intent
 import app.orchard.tv.apps.TileSheet
 import app.orchard.tv.settings.XiaoheiSettings
 import app.orchard.tv.settings.ArtScope
+import app.orchard.tv.settings.ClockStyle
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.system.DeviceProfile
@@ -132,6 +133,19 @@ class ConfigReceiver : BroadcastReceiver() {
             layout.forEach { (key, choose) -> choose(intent.getBooleanExtra(key, false)) }
         }
         if (intent.hasExtra("preview_apps")) XiaoheiSettings.previewApps = intent.getIntExtra("preview_apps", 0).coerceAtLeast(0)
+        // ... --es clock_style large|flip|frame   (which clock the Clock screensaver draws)
+        if (intent.hasExtra("clock_style")) {
+            XiaoheiSettings.init(context)
+            XiaoheiSettings.chooseClockStyle(ClockStyle.of(intent.getStringExtra("clock_style")))
+        }
+        // ... --es screensaver clock|photos|...   (which screensaver is chosen)
+        if (intent.hasExtra("screensaver")) {
+            XiaoheiSettings.init(context)
+            app.orchard.tv.wallpaper.Wallpapers.init(context)
+            app.orchard.tv.wallpaper.Wallpapers.chooseScreensaver(
+                app.orchard.tv.wallpaper.ScreensaverMode.of(intent.getStringExtra("screensaver")),
+            )
+        }
         if (intent.hasExtra("home_columns")) {
             XiaoheiSettings.init(context)
             XiaoheiSettings.chooseHomeColumns(intent.getIntExtra("home_columns", 5))

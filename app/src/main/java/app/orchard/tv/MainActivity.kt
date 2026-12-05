@@ -61,6 +61,7 @@ import app.orchard.tv.guard.GuardSetup
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.ui.home.FilmAfterInput
 import app.orchard.tv.ui.home.HomeScreen
+import app.orchard.tv.ui.home.ActivationPad
 import app.orchard.tv.ui.home.XiaoheiStart
 import app.orchard.tv.ui.home.LiveFilm
 import app.orchard.tv.ui.home.asFocusedTile
@@ -69,6 +70,7 @@ import app.orchard.tv.ui.home.TileFaces
 import app.orchard.tv.ui.theme.FontWarmup
 import app.orchard.tv.ui.theme.canvasDensity
 import app.orchard.tv.ui.components.UhdCanvas
+import app.orchard.tv.settings.Activation
 import app.orchard.tv.settings.XiaoheiSettings
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
@@ -259,6 +261,8 @@ class MainActivity : ComponentActivity() {
         SourceLooks.init(this)
         AppNames.init(this)
         XiaoheiSettings.init(this)
+        // A fresh install asks for the owner's code before the desk opens.
+        Activation.init(this)
         Restricted.init(this)
         KidsWatch.start(this)
         // After the settings: the artwork's size follows the number of apps a row.
@@ -297,6 +301,10 @@ class MainActivity : ComponentActivity() {
                 fontScale = LocalDensity.current.fontScale,
             )
             CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalDensity provides canvas) {
+                if (Activation.pending()) {
+                    // A fresh install: the code first, the desk after.
+                    ActivationPad(onGranted = {})
+                } else {
                 HomeScreen(
                     vm = vm,
                     onLaunch = ::launch,
@@ -306,6 +314,7 @@ class MainActivity : ComponentActivity() {
                     // Posted so the key-up of the Back press that started it does not end it at once.
                     onStartScreensaver = { idleHandler.postDelayed({ startScreensaver(asked = true) }, 150) },
                 )
+                }
             }
         }
         if (Build.VERSION.SDK_INT >= 29 && uhd > 1f) {

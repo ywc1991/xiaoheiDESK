@@ -1,6 +1,51 @@
 {
   "releases": [
     {
+      "v": "1.2.8",
+      "zh": [
+        "星空屏保换新开场：先是一整幅缓缓自转的太阳系——太阳在中心发光，行星沿着轨道运行，轨道之间飘着尘带；镜头再顺着弧线一颗颗飞近，从太阳、水星、金星、地球、月球、火星一路到外侧。",
+        "星球改成每分钟换一颗，切换点对齐整分钟；星球的名字和时间依然只在切换后出现两秒，随后淡出，只留下星空和星球本身。",
+        "太阳系全景按真实比例重排：地球与月亮大小分明，木星、土星依然是巨行星；土星在全景里也带着它的环，并且和星球一起转动。",
+        "红巨星挪到画面右下角的边缘，更小更远，像一颗快要熄灭的余烬。",
+        "遥控左右键依然可以手动切换星球，手动切换会直接飞过去，不用等这一轮走完。",
+        "首次安装会先问一次授权码（1314），输入正确才进桌面；授权一次之后不再打扰，重装才再问。"
+      ],
+      "en": [
+        "The star clock now opens on a whole turning solar system: the Sun burning at the centre, the planets running their orbits, a band of dust between them. The camera then flies along an arc into one world at a time, from the Sun and Mercury, Venus, the Earth and the Moon, out to Mars and beyond.",
+        "The worlds now change once a minute, timed to the minute of the clock; each name and time still shows for two seconds at the change, then fades away, leaving only the sky and the world.",
+        "The wide view keeps the true proportions: the Moon is clearly a small companion of the Earth, Jupiter and Saturn are giants, and Saturn keeps its rings even there, turning with its planet.",
+        "The red giant has moved to the very edge of the sky, down in the right-hand corner: smaller and farther, like an ember about to go out.",
+        "Left and right on the remote still step through the worlds by hand, and a manual step flies straight there instead of waiting for the round to end.",
+        "A fresh install asks once for the activation code (1314); the desk opens once the code is right, and the question never comes again unless the app is reinstalled."
+      ]
+    },
+    {
+      "v": "1.2.7",
+      "zh": [
+        "星空屏保换新开场：先是一整幅缓缓自转的太阳系——太阳在中心发光，行星沿着轨道运行，轨道之间飘着尘带；镜头再顺着弧线一颗颗飞近，从太阳、水星、金星、地球、月球、火星一路到外侧，每颗单独停留几秒。",
+        "星球的名字和时间依然只在切换时出现两秒，随后淡出，只留下星空和星球本身。",
+        "镜头飞行的速度做了缓动，起飞和落位都是慢慢加速再慢慢停住，不会突跳；遥控左右键依然可以手动切换星球。"
+      ],
+      "en": [
+        "The star clock now opens on a whole turning solar system: the Sun burning at the centre, the planets running their orbits, a band of dust between them. The camera then flies along an arc into one world at a time, from the Sun and Mercury, Venus, the Earth and the Moon, out to Mars and beyond.",
+        "Each world's name and the time still surface for two seconds at the change, then fade away, leaving only the sky and the world.",
+        "The flight is eased, so the camera gathers speed and settles again instead of jumping; left and right on the remote still step through the worlds by hand."
+      ]
+    },
+    {
+      "v": "1.2.6",
+      "zh": [
+        "星空时钟改成每分钟自动换一颗：月球、太阳、八大行星、冥王星、红巨星轮着来，不用再按方向键。",
+        "星球的名字和时间只在换的时候出现两秒，然后淡出，画面只剩星空和那颗星球。",
+        "去掉了表针和表轴，星球本身就是钟面；方向键仍然可以手动前后翻。"
+      ],
+      "en": [
+        "The star clock now changes world once a minute by itself: the Moon, the Sun, the eight planets, Pluto and the red giant in turn, no key presses needed.",
+        "The world's name and the time appear for two seconds at each change, then fade out, leaving only the sky and the world.",
+        "The hands and the hub are gone: the world itself is the dial. The arrow keys still step through the bodies by hand."
+      ]
+    },
+    {
       "v": "1.2.5",
       "zh": [
         "个性化里新增「屏幕常亮」：4 小时、12 小时、24 小时、一直亮，决定屏保亮着的时候屏幕点亮多久。",

@@ -599,19 +599,37 @@ class PhoneServer private constructor(private val context: Context, private val 
             return b.size == 4 && (b[0].toInt() and 0xff) == 198 && (b[1].toInt() and 0xfe) == 18
         }
 
-        /** A QR code, dark modules on white, each module [scale] pixels square. */
-        fun qr(text: String, scale: Int = 8): Bitmap {
+        /**
+         * A QR code for a phone to scan off the TV. Three things make it survive a phone camera:
+         * error correction H, so a glare patch or a hand-held angle still decodes; the four-module
+         * quiet zone baked into the bitmap, which WeChat will not scan without; and a module size
+         * that is a whole number of pixels at [targetPx], because a code resampled by a fraction
+         * ends up with modules five pixels wide in places and six in others, and that is what
+         * makes a scanner give up.
+         */
+        fun qr(text: String, targetPx: Int = 264): Bitmap {
             val matrix = QRCodeWriter().encode(
                 text, BarcodeFormat.QR_CODE, 0, 0,
-                mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M),
+                mapOf(
+                    EncodeHintType.MARGIN to 4,
+                    EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.H,
+                ),
             )
             val n = matrix.width
-            val bmp = createBitmap(n * scale, n * scale)
-            for (y in 0 until n) for (x in 0 until n) {
-                if (matrix[x, y]) for (dy in 0 until scale) for (dx in 0 until scale) bmp.setPixel(x * scale + dx, y * scale + dy, Color.BLACK)
-                else for (dy in 0 until scale) for (dx in 0 until scale) bmp.setPixel(x * scale + dx, y * scale + dy, Color.WHITE)
+            val scale = (targetPx / n).coerceAtLeast(3)
+            val side = n * scale
+            val pixels = IntArray(side * side)
+            for (y in 0 until n) {
+                val row = y * scale
+                for (x in 0 until n) {
+                    val color = if (matrix[x, y]) Color.BLACK else Color.WHITE
+                    for (dy in 0 until scale) {
+                        val base = (row + dy) * side + x * scale
+                        java.util.Arrays.fill(pixels, base, base + scale, color)
+                    }
+                }
             }
-            return bmp
+            return Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888)
         }
     }
 }
