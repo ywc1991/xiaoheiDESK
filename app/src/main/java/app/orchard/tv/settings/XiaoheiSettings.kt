@@ -138,8 +138,8 @@ object XiaoheiSettings {
     /** The Liquid Glass plate under the top row; some prefer the apps straight on the wallpaper (#151). */
     var homePlate by mutableStateOf(true); private set
 
-    /** The little black-cat companion that sits on the wallpaper and reacts to OK. */
-    var showDeskCat by mutableStateOf(true); private set
+    /** The little black-cat companion that sits on the wallpaper and reacts to OK. Off unless asked for. */
+    var showDeskCat by mutableStateOf(false); private set
 
     /** Show gallery/USB paintings whole (letterboxed) instead of cropping them to fill the screen. */
     var artFitWhole by mutableStateOf(true); private set
@@ -316,7 +316,7 @@ object XiaoheiSettings {
         clockRight = prefs.getBoolean("clock_right", false)
         largeClock = prefs.getBoolean("large_clock", false)
         homePlate = prefs.getBoolean("home_plate", true)
-        showDeskCat = prefs.getBoolean("show_desk_cat", true)
+        showDeskCat = prefs.getBoolean("show_desk_cat", false)
         artFitWhole = prefs.getBoolean("art_fit_whole", true)
         artScope = ArtScope.of(prefs.getString("art_scope", null))
         clockStyle = ClockStyle.of(prefs.getString("clock_style", null))

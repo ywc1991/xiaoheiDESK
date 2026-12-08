@@ -231,7 +231,7 @@ fun WallpaperSheet(
                     )
                     Choices(
                         R.string.st_desk_cat, stringResource(R.string.st_desk_cat_hint), note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        listOf(false to R.string.st_off, true to R.string.st_on),
                         XiaoheiSettings.showDeskCat, XiaoheiSettings::chooseShowDeskCat,
                     )
                     Choices(

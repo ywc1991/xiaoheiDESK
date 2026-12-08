@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "1.3.1",
+      "zh": [
+        "桌面小黑猫改为默认关闭：全新安装或升级后，桌面上不会再自动出现那只小猫，画面更干净。",
+        "想留着玩的话，在壁纸设置里把「桌面小黑猫」打开就行，开关位置和以前一样。",
+        "其他功能保持 1.3.0 不变。"
+      ],
+      "en": [
+        "The desk cat is off by default now: a fresh install or an update no longer puts the little cat on the wallpaper.",
+        "Want it back? Turn on \"Desk Cat\" in the wallpaper settings — the switch is where it always was.",
+        "Everything else stays as in 1.3.0."
+      ]
+    },
+    {
       "v": "1.3.0",
       "zh": [
         "修复星空屏保在太阳系全景结束后立即崩溃、退回小米原桌面的问题：现在会正常从太阳开始，一颗颗飞近展示。",
