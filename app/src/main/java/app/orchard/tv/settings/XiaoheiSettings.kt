@@ -225,6 +225,20 @@ object XiaoheiSettings {
     /** A thin white mat around the screensaver picture, so the screen reads as a framed print. */
     var screensaverFrame by mutableStateOf(true); private set
 
+    /**
+     * Whether a screensaver film plays its own soundtrack (owner, 1.3.2). This is the film's own
+     * audio — a video the owner added, or an aerial that carries one — not a soundtrack of ours.
+     * Off by default: a screensaver that speaks up unasked is startling in a living room.
+     */
+    var saverVideoSound by mutableStateOf(false); private set
+
+    /**
+     * Which of the owner's films the video screensaver plays (owner, 1.3.2): the film's id, or null
+     * for all of them in turn. A film deleted since leaves the id behind; the saver then plays all,
+     * as it did before there was a choice, rather than nothing.
+     */
+    var saverFilm by mutableStateOf<String?>(null); private set
+
     /** Every app's name under its tile, not only the focused one's (issue #28), the top row's on the glass plate too. */
     private var chosenAllNames by mutableStateOf(false)
 
@@ -334,6 +348,9 @@ object XiaoheiSettings {
         // Off unless chosen: the screensaver is left to the picture alone, no time in the corner.
         screensaverClock = prefs.getBoolean("screensaver_clock", false)
         screensaverFrame = prefs.getBoolean("screensaver_frame", true)
+        saverVideoSound = prefs.getBoolean("saver_video_sound", false)
+        // Null means every film in turn, which is how the video saver has always played them.
+        saverFilm = prefs.getString("saver_film", null)?.takeIf { it.isNotBlank() }
         // Before 1.28 this was on or off; on meant whichever sounds xiaoheiDESK played.
         uiSounds = UiSounds.of(prefs.getString("ui_sounds_kind", null)) ?: when {
             !prefs.getBoolean("ui_sounds", true) -> UiSounds.Off
@@ -485,6 +502,21 @@ object XiaoheiSettings {
     fun chooseScreensaverFrame(on: Boolean) {
         screensaverFrame = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("screensaver_frame", on) }
+    }
+
+    fun chooseSaverVideoSound(on: Boolean) {
+        saverVideoSound = on
+        // The screensaver's players watch this and unmute at once, so a choice made while one is
+        // up is heard without leaving and coming back.
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("saver_video_sound", on) }
+    }
+
+    /** [id] null: every film in turn. */
+    fun chooseSaverFilm(id: String?) {
+        saverFilm = id
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            if (id == null) remove("saver_film") else putString("saver_film", id)
+        }
     }
 
     fun chooseBackStartsScreensaver(on: Boolean) {

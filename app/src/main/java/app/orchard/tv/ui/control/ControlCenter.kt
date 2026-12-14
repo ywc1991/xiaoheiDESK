@@ -261,6 +261,9 @@ private fun MainPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean, 
     val first = remember { FocusRequester() }
     val networkFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
+    // The page opens on Personalize (owner, 1.3.2): it is what the panel is opened for most of the
+    // time, and it sits below the sliders, so Up from it still walks back through the buttons.
+    val personalizeFocus = remember { FocusRequester() }
     // The buttons share one row above a panel-wide slider, so focus searching up from it has three
     // equally near choices and takes the middle one, Network, whichever button Down came from
     // (75A7D). Remember that button and send Up back to it.
@@ -276,7 +279,8 @@ private fun MainPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean, 
     LaunchedEffect(takeFocus) {
         if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
-        runCatching { first.requestFocus() }
+        // Personalize first (owner, 1.3.2).
+        runCatching { personalizeFocus.requestFocus() }
     }
 
     Column {
@@ -357,6 +361,7 @@ private fun MainPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean, 
         MenuRow(
             Glyph.Photo,
             stringResource(R.string.cc_personalize),
+            focusRequester = personalizeFocus,
             onClick = { vm.overlay = Overlay.Wallpaper },
         )
         // What the TV opens when switched on: easy to forget, and puzzling when it happens.

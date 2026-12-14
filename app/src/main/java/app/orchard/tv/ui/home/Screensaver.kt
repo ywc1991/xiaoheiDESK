@@ -582,7 +582,11 @@ private fun XiaoheiSaver(
     val films = remember { mutableStateListOf<Xiaohei>().apply { addAll(XiaoheiSet.playlist(context, startAt?.first)) } }
     val firstAtMs = remember { startAt?.takeIf { (id, _) -> films.first().id == id }?.second ?: 0L }
     // Its decoder starts on the film's own surface, not ExoPlayer's placeholder (XiaoheiStream.player).
-    val player = remember { XiaoheiStream.player(context, quality, decodeOnScreen = true) }
+    // Sound: the aerial's own track, only when the owner asked for it (1.3.2).
+    val soundOn = XiaoheiSettings.saverVideoSound
+    val player = remember { XiaoheiStream.player(context, quality, decodeOnScreen = true, soundOn = soundOn) }
+    // A choice made while the aerial is up is heard at once.
+    LaunchedEffect(soundOn) { player.volume = if (soundOn) 1f else 0f }
     var index by remember { mutableIntStateOf(0) }
     var failures by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }

@@ -57,7 +57,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /** How long Home sits still before the owner's videos start moving, unless set to keep moving. */
-internal const val START_AFTER_MS = 10_000L
+internal const val START_AFTER_MS = 2_000L
 
 /** A stopped film keeps its player this long, so it moves on again without loading. */
 internal const val KEEP_STOPPED_MS = 2 * 60 * 1000L

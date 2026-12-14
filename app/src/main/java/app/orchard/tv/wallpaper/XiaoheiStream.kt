@@ -127,7 +127,7 @@ object XiaoheiStream {
      * the placeholder copies its frames out through the GPU (MStar's DIP), and keeps doing so on the
      * SurfaceView it is handed later: the film plays, but not in Dolby Vision (issue #754).
      */
-    fun player(context: Context, quality: XiaoheiQuality, decodeOnScreen: Boolean = false): ExoPlayer {
+    fun player(context: Context, quality: XiaoheiQuality, decodeOnScreen: Boolean = false, soundOn: Boolean = false): ExoPlayer {
         val cache = cache(context)
         val source = CacheDataSource.Factory()
             .setCache(cache)
@@ -156,7 +156,9 @@ object XiaoheiStream {
             )
             .build()
             .apply {
-                volume = 0f
+                // Silent on Home's wallpaper, always: only the screensaver passes soundOn, and only
+                // when the owner turned the film's own soundtrack on (owner, 1.3.2).
+                volume = if (soundOn) 1f else 0f
                 repeatMode = Player.REPEAT_MODE_ALL
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
             }

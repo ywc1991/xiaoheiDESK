@@ -746,6 +746,9 @@ class HomeGuardService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        // A guard bound again is a desk back: keep the keep-alive beat going from here too, so
+        // the chain survives even if the alarm was lost with the process that set it.
+        KeepAlive.arm(this)
         unlockPending = !GuardSetup.isUserUnlocked(this)
         // Both read credential storage: bound before unlock, the guard crashed here twice and the
         // system put off its restart for 30 min, so nothing took Home at boot (1.79 to 1.81: Redmi

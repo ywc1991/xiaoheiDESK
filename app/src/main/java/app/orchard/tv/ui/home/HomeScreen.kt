@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -89,6 +90,8 @@ import app.orchard.tv.ui.control.WeatherPanel
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.wallpaper.XiaoheiFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
+import app.orchard.tv.wallpaper.ScreensaverVideo
+import app.orchard.tv.wallpaper.ScreensaverVideos
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.ui.components.liquidGlass
 import app.orchard.tv.ui.components.LocalPanelInteractive
@@ -306,6 +309,13 @@ private enum class CornerPanel { Date, Weather, Control }
 /** Wait before hiding a peek, so moving from one corner to the next does not blink it off. */
 private const val PEEK_CLOSE_MS = 160L
 
+/**
+ * Home's clock, weather and settings pill are there while the remote is in use and slip away
+ * once Home sits untouched, so the wallpaper has the screen to itself. Measured from the same
+ * lastInputAt the screensaver timer uses: any key or touch puts them straight back.
+ */
+private const val CHROME_IDLE_MS = 5_000L
+
 @Composable
 fun HomeScreen(
     vm: HomeViewModel,
@@ -335,6 +345,21 @@ fun HomeScreen(
     val catRequester = remember { FocusRequester() }
     // Bumped on every remote key so the desk cat knows the user is active and peeks out.
     var catActivity by remember { mutableLongStateOf(0L) }
+
+    // The clock, weather and settings pill show while the remote is in use and fade out once Home
+    // has sat untouched for a few seconds. lastInputAt is refreshed by every key and touch (and on
+    // resume), so an active Home always shows them and any press brings them straight back.
+    var chromeIdle by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.lastInputAt) {
+        chromeIdle = false
+        delay(CHROME_IDLE_MS)
+        chromeIdle = true
+    }
+    val chromeShown by animateFloatAsState(
+        if (chromeIdle) 0f else 1f,
+        tween(if (chromeIdle) 500 else 180, easing = Motion.EaseOut),
+        label = "chrome-idle",
+    )
 
     var focusedKey by remember { mutableStateOf<String?>(null) }
     // Where focus goes when the overlay closes, when that is not the tile it was on. Kept apart
@@ -630,7 +655,7 @@ fun HomeScreen(
         // The folder open, or under its app's menu.
         val openFolder = (overlay as? Overlay.Folder)?.id ?: (overlay as? Overlay.AppMenu)?.inFolder
         // Custom: the weather and the calendar open on Home frosted too, the way folders do.
-        val folderOpen = overlay is Overlay.HiddenApps || openFolder != null ||
+        val folderOpen = overlay is Overlay.HiddenApps || overlay is Overlay.SaverFilms || openFolder != null ||
             overlay is Overlay.Weather || overlay is Overlay.Date
         val ccOpen = overlay is Overlay.ControlCenter
         var sheetIn by remember { mutableStateOf(false) }
@@ -783,6 +808,7 @@ fun HomeScreen(
                 wallpaper = Wallpapers.selectedId,
                 glassAwaitsStop = Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
                 gridGlass = clipGlass,
+                chromeShown = { chromeShown },
             )
 
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
@@ -808,7 +834,7 @@ fun HomeScreen(
                             // No offscreen buffer while it fades: it would be the clock's capBox, and the
                             // Chinese, the icon and the shadows above and below it were cut off (#727).
                             .graphicsLayer {
-                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                alpha = (1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)) * chromeShown
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                         toSaver = { clockToSaver.value },
@@ -832,7 +858,7 @@ fun HomeScreen(
                             .padding(start = metrics.margin, top = 28.dp)
                             .width(topGroupWidth)
                             .graphicsLayer {
-                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                alpha = (1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)) * chromeShown
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                         toSaver = { toSaver.value },
@@ -864,7 +890,11 @@ fun HomeScreen(
                             focusRequester = requester(app.key),
                             enabled = gridEnabled,
                             moving = moving == app.key,
-                            opacity = { 1f - saverFade() },
+                            // Fade the icons out with the rest of the chrome once Home has sat
+                            // untouched; lastInputAt (and so chromeShown) is refreshed by every key,
+                            // so any press brings them straight back before focus moves. Applied
+                            // inside the tile's own layers — a layer around it breaks focus zoom.
+                            opacity = { (1f - saverFade()) * chromeShown },
                             onFocused = {
                                 focusedKey = app.key
                                 lastFocusedIndex = index
@@ -988,7 +1018,7 @@ fun HomeScreen(
                 .align(Alignment.TopEnd)
                 .padding(top = 28.dp, end = metrics.margin - 14.dp)
                 .width(topGroupWidth)
-                .graphicsLayer { alpha = cornerGone },
+                .graphicsLayer { alpha = cornerGone * chromeShown },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End,
         ) {
@@ -1229,6 +1259,23 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.Wallpaper },
         )
 
+        // Which of the owner's films the video screensaver plays (owner, 1.3.2). Reached from
+        // Personalization, and Back returns there.
+        val saverFilmsOpen = overlay is Overlay.SaverFilms
+        val saverFilms by produceState(emptyList<ScreensaverVideo>(), saverFilmsOpen) {
+            if (saverFilmsOpen) value = withContext(Dispatchers.IO) { ScreensaverVideos.all(appContext) }
+        }
+        SaverFilmsSheet(
+            visible = saverFilmsOpen,
+            films = saverFilms,
+            current = XiaoheiSettings.saverFilm,
+            onChoose = { id ->
+                XiaoheiSettings.chooseSaverFilm(id)
+                vm.overlay = Overlay.Wallpaper
+            },
+            onDismiss = { vm.overlay = Overlay.Wallpaper },
+        )
+
         WallpaperSheet(
             visible = overlay is Overlay.Wallpaper,
             onSettled = { sheetIn = it },
@@ -1236,6 +1283,7 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.ControlCenter() },
             hiddenCount = vm.hiddenApps.size,
             onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
+            onPickFilm = { vm.whenUnlocked { vm.overlay = Overlay.SaverFilms } },
             onKids = vm::setUpKidsMode,
             onStartScreensaver = {
                 vm.overlay = Overlay.None

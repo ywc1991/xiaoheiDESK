@@ -286,6 +286,12 @@ fun HomeBackground(
     glassAwaitsStop: Boolean = false,
     /** The grid's own glass, where it is not the picture's ([frosted]): the aerial film's (Wallpapers.clipGlass). */
     gridGlass: ImageBitmap? = null,
+    /**
+     * How much of Home's chrome is still up (1 while the remote is in use, 0 once Home has sat
+     * untouched and the icons have faded). The grid's frosted picture goes with it: with the icons
+     * gone, a blurred plate filling the screen reads as a broken screen rather than a still wallpaper.
+     */
+    chromeShown: () -> Float = { 1f },
 ) {
     val shade = remember { Images.homeShade.asImageBitmap() }
     Box(Modifier.fillMaxSize()) {
@@ -297,7 +303,7 @@ fun HomeBackground(
             drawImage(shade, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low, alpha = stopped)
         }
         Box(Modifier.fillMaxSize().diagLayer("picture")) {
-            Pictures(backdrop, gridGlass ?: frosted, filmGlass.takeIf { glassAwaitsStop }, wallpaper, scroll, collapse, cover, filmStopped, toSaver)
+            Pictures(backdrop, gridGlass ?: frosted, filmGlass.takeIf { glassAwaitsStop }, wallpaper, scroll, collapse, cover, filmStopped, toSaver, chromeShown)
         }
         if (saverImage != null) Canvas(Modifier.fillMaxSize()) {
             val a = saverReveal()
@@ -334,10 +340,13 @@ private fun Pictures(
     cover: () -> Float,
     filmStopped: () -> Float,
     toSaver: () -> Float,
+    chromeShown: () -> Float,
 ) {
     // The grid's glass goes as the film carries on into the screensaver, as the apps do: the
-    // screensaver over it is see-through, and the film showed frosted under it.
-    fun gridGlass(): Float = (((scroll() / collapse).coerceIn(0f, 1f) - 0.3f) / 0.4f).coerceIn(0f, 1f) * (1f - toSaver())
+    // screensaver over it is see-through, and the film showed frosted under it. It also goes when
+    // Home's chrome fades after a few seconds idle: icons and frosted plate leave together, so an
+    // untouched grid rests on the sharp wallpaper instead of a full screen of blur.
+    fun gridGlass(): Float = (((scroll() / collapse).coerceIn(0f, 1f) - 0.3f) / 0.4f).coerceIn(0f, 1f) * (1f - toSaver()) * chromeShown()
     fun moving(): Boolean = filmGlass != null && cover() > 0.01f && filmStopped() < 0.99f
     var held by remember { mutableStateOf(frosted to wallpaper) }
     LaunchedEffect(frosted, wallpaper) {

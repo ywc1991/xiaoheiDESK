@@ -522,23 +522,8 @@ fun AppTile(
                 .align(Alignment.TopCenter)
                 .offset(y = height + 10.dp)
                 .requiredSize(width + 36.dp, 24.dp)
-                .drawBehind {
-                    // The focus glass lives only under the name: the artwork above stays untouched.
-                    val r = CornerRadius(12.dp.toPx())
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(Palette.FocusGlassTop, Palette.FocusGlassBottom),
-                        ),
-                        cornerRadius = r,
-                        alpha = 0.85f * lift,
-                    )
-                    drawRoundRect(
-                        color = Palette.FocusGlassRim,
-                        cornerRadius = r,
-                        style = Stroke(1.dp.toPx()),
-                        alpha = 0.7f * lift,
-                    )
-                }
+                // Owner (1.3.3): no glass plate under the name — it sits on the wallpaper, kept
+                // readable by its shadow alone.
                 .graphicsLayer {
                     // Only the focused app shows its name. With every name shown, the others stay a
                     // little dimmer than the focused one.

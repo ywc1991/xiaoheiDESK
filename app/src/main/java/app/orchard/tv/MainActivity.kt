@@ -59,6 +59,7 @@ import app.orchard.tv.apps.TileArtFactory
 import app.orchard.tv.apps.rewritesLauncher
 import app.orchard.tv.guard.GuardSetup
 import app.orchard.tv.guard.HomeGuardService
+import app.orchard.tv.guard.KeepAlive
 import app.orchard.tv.ui.home.FilmAfterInput
 import app.orchard.tv.ui.home.HomeScreen
 import app.orchard.tv.ui.home.XiaoheiStart
@@ -192,7 +193,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        DiagLog.catchCrashes()
+        DiagLog.catchCrashes(this)
+        // The watchdog that brings the desk back if the firmware takes the process away.
+        KeepAlive.arm(this)
         if (!GuardSetup.isUserUnlocked(this)) {
             super.onCreate(null)
             if (handOverToFirmwareFallbackHome()) return

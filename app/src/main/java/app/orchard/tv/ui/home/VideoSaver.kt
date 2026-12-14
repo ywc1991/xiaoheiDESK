@@ -27,6 +27,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import app.orchard.tv.settings.XiaoheiSettings
 import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.wallpaper.ScreensaverVideo
@@ -41,7 +42,8 @@ import kotlinx.coroutines.withContext
 internal fun VideoSaver(steps: SharedFlow<Int>, onUnavailable: () -> Unit) {
     val context = LocalContext.current
     val films by produceState<List<ScreensaverVideo>?>(null) {
-        value = withContext(Dispatchers.IO) { ScreensaverVideos.all(context).shuffled() }
+        // Every film, in the owner's own order; which of them plays is decided once they are read.
+        value = withContext(Dispatchers.IO) { ScreensaverVideos.all(context) }
     }
     LocalFilms(films, steps, onUnavailable)
 }
@@ -50,6 +52,9 @@ internal fun VideoSaver(steps: SharedFlow<Int>, onUnavailable: () -> Unit) {
 @Composable
 private fun LocalFilms(films: List<ScreensaverVideo>?, steps: SharedFlow<Int>, onUnavailable: () -> Unit) {
     val context = LocalContext.current
+    // The owner's choice about the film's own soundtrack (owner, 1.3.2), read here so a switch
+    // made while the film is up is heard at once.
+    val soundOn = XiaoheiSettings.saverVideoSound
     val player = remember {
         // As XiaoheiSaver does: Home's wallpaper film starts again as Home resumes for a moment
         // under the dream, and would hold the decoder this film needs (TCL MT5879).
@@ -58,11 +63,17 @@ private fun LocalFilms(films: List<ScreensaverVideo>?, steps: SharedFlow<Int>, o
             DefaultLoadControl.Builder().setTargetBufferBytes(12 * 1024 * 1024)
                 .setBufferDurationsMs(5_000, 15_000, 500, 1_000).build(),
         ).build().apply {
-            volume = 0f
-            trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            volume = if (soundOn) 1f else 0f
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !soundOn).build()
             repeatMode = Player.REPEAT_MODE_ALL
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
         }
+    }
+    // A choice made while the film is up: unmute in place, without restarting the film.
+    LaunchedEffect(soundOn) {
+        player.volume = if (soundOn) 1f else 0f
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !soundOn).build()
     }
     var attempt by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
@@ -75,9 +86,22 @@ private fun LocalFilms(films: List<ScreensaverVideo>?, steps: SharedFlow<Int>, o
         if (step < 0) player.seekToPreviousMediaItem() else player.seekToNextMediaItem()
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
     }
+    fun queue(list: List<ScreensaverVideo>) =
+        list.map { MediaItem.Builder().setUri(it.file.toUri()).setMediaId(it.id).build() }
     fun failed() {
         playing = false
-        if (player.mediaItemCount <= 1) { onUnavailable(); return }
+        if (player.mediaItemCount <= 1) {
+            // A single film was up because the owner chose it (owner, 1.3.2): a broken chosen film
+            // hands over to all the others, rather than to the photos.
+            val rest = films.orEmpty().filter { it.id != player.currentMediaItem?.mediaId }
+            if (XiaoheiSettings.saverFilm != null && rest.isNotEmpty()) {
+                player.setMediaItems(queue(rest))
+                player.prepare()
+                attempt++
+                return
+            }
+            onUnavailable(); return
+        }
         // Only this session's queue changes. Never delete a film because one decoder rejected it.
         player.removeMediaItem(player.currentMediaItemIndex)
         player.prepare()
@@ -116,10 +140,14 @@ private fun LocalFilms(films: List<ScreensaverVideo>?, steps: SharedFlow<Int>, o
     // film played into nothing, a black screen (TCL MT5879, Android 11, issue #609). XiaoheiSaver's
     // view is in the first frame, which is why the aerial screensaver showed.
     LaunchedEffect(films) {
-        val list = films ?: return@LaunchedEffect
-        DiagLog.i("local screensaver: ${list.size} films")
-        if (list.isEmpty()) { onUnavailable(); return@LaunchedEffect }
-        player.setMediaItems(list.map { MediaItem.Builder().setUri(it.file.toUri()).setMediaId(it.id).build() })
+        val all = films ?: return@LaunchedEffect
+        DiagLog.i("local screensaver: ${all.size} films")
+        if (all.isEmpty()) { onUnavailable(); return@LaunchedEffect }
+        // One film chosen (owner, 1.3.2): that one alone, repeating (REPEAT_MODE_ALL over a queue of
+        // one). A film deleted since the choice was made leaves all of them, as before there was a
+        // choice, rather than a saver with nothing to show.
+        val chosen = XiaoheiSettings.saverFilm?.let { id -> all.firstOrNull { it.id == id } }
+        player.setMediaItems(queue(if (chosen != null) listOf(chosen) else all.shuffled()))
         player.prepare()
         player.playWhenReady = true
     }

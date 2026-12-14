@@ -58,6 +58,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -98,6 +102,8 @@ import app.orchard.tv.wallpaper.XiaoheiQuality
 import app.orchard.tv.wallpaper.XiaoheiSet
 import app.orchard.tv.wallpaper.XiaoheiStream
 import app.orchard.tv.wallpaper.ScreensaverMode
+import app.orchard.tv.wallpaper.ScreensaverVideo
+import app.orchard.tv.wallpaper.ScreensaverVideos
 import app.orchard.tv.system.SystemScreensaver
 import app.orchard.tv.wallpaper.Wallpaper
 import app.orchard.tv.wallpaper.WallpaperKind
@@ -121,6 +127,8 @@ fun WallpaperSheet(
     onDismiss: () -> Unit,
     hiddenCount: Int,
     onHiddenApps: () -> Unit,
+    /** Which of the owner's films the video screensaver plays. */
+    onPickFilm: () -> Unit,
     onStartScreensaver: () -> Unit,
     onPin: (on: Boolean) -> Unit,
     /** Kids and Elders mode's setup (behind the PIN). */
@@ -145,8 +153,10 @@ fun WallpaperSheet(
         phoneUrl = url
         qr = url?.let {
             // Small enough that the card, its title, the note and the address all fit inside the
-            // sheet: the code is 190dp, the words below it take about 100dp of the 330dp there is.
-            val px = with(density) { 190.dp.toPx() }.toInt()
+            // sheet: the code is 210dp, the words below it take about 100dp of the 330dp there is.
+            // 210dp is what makes the modules 9 px on a 2x panel at correction level M (owner,
+            // 1.3.2): one step up from 190dp, where the same address left 7 px.
+            val px = with(density) { 210.dp.toPx() }.toInt()
             withContext(Dispatchers.Default) { PhoneServer.qr(it, px).asImageBitmap() }
         }
     }
@@ -310,6 +320,18 @@ fun WallpaperSheet(
                         },
                         note, first = true,
                     ) { ScreensaverChoice(onStartScreensaver) }
+                    // Which of the owner's films the video saver plays (owner, 1.3.2): one on repeat,
+                    // or all in turn. Only the video saver has a film to choose.
+                    if (Wallpapers.screensaver == ScreensaverMode.Videos) {
+                        val chosen = XiaoheiSettings.saverFilm
+                        val films by produceState<List<ScreensaverVideo>?>(null, chosen) {
+                            value = withContext(Dispatchers.IO) { ScreensaverVideos.all(context) }
+                        }
+                        val name = films?.firstOrNull { it.id == chosen }?.name?.substringBeforeLast('.')
+                        SettingRow(R.string.ss_film, stringResource(R.string.ss_film_hint), note) {
+                            ActionChip(name ?: stringResource(R.string.saver_films_all), Glyph.ChevronRight, onPickFilm)
+                        }
+                    }
                     // Which clock the Clock screensaver draws (owner, 1.2.6).
                     if (Wallpapers.screensaver == ScreensaverMode.Clock) Choices(
                         R.string.ss_clock_style, stringResource(R.string.ss_clock_style_hint), note,
@@ -352,6 +374,15 @@ fun WallpaperSheet(
                         R.string.ss_frame, stringResource(R.string.ss_frame_hint), note,
                         listOf(true to R.string.st_on, false to R.string.st_off),
                         XiaoheiSettings.screensaverFrame, XiaoheiSettings::chooseScreensaverFrame,
+                    )
+                    // The film's own soundtrack (owner, 1.3.2): a video the owner added, or an
+                    // aerial that carries one. Shown for every saver of ours, not only the video
+                    // ones: a row that appears and disappears as the saver changes is harder to
+                    // find than one that is simply always there and does nothing on photos.
+                    if (Wallpapers.screensaver != ScreensaverMode.System) Choices(
+                        R.string.ss_sound, stringResource(R.string.ss_sound_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        XiaoheiSettings.saverVideoSound, XiaoheiSettings::chooseSaverVideoSound,
                     )
                     // Which school of online museum paintings the gallery draws from (owner 1.1.20).
                     if (Wallpapers.screensaver == ScreensaverMode.Gallery) Choices(
@@ -521,7 +552,9 @@ private fun WallpaperRows(takeFocus: Boolean) {
     // A row clips to its bounds, and the focused card grows by 8%: room on the left for that,
     // with the row moved back by as much so the cards still line up with the titles.
     LazyRow(
-        modifier = Modifier.offset(x = (-10).dp).drawWithContent {
+        modifier = Modifier
+            .offset(x = (-10).dp)
+            .drawWithContent {
             // Keep the cards out of the phone column on old GPUs (#557), independently of the
             // scroll layer's clip. Leave vertical room for the focused card's 8% zoom.
             val focusRoom = 16.dp.toPx()
@@ -576,7 +609,15 @@ private fun WallpaperCard(wp: Wallpaper, focusRequester: FocusRequester?, onFocu
             Wallpapers.thumbnail(wp.id)?.let { smoothCut(it, cardW, cardH, corner).asImageBitmap() }
         }
     }
-    Pressable(onClick = { Wallpapers.select(wp.id) }, focusRequester = focusRequester, focusedScale = 1.08f) { state ->
+    Pressable(
+        onClick = { Wallpapers.select(wp.id) },
+        focusRequester = focusRequester,
+        focusedScale = 1.08f,
+        // The card row is the top of the sheet: Up from it has nowhere to go, and letting the key
+        // through walks the focus out of the sheet, which closes it (owner, 1.3.2). Swallowed here,
+        // on the card itself, because the row's own preview handler never saw it.
+        onKey = { e -> e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp },
+    ) { state ->
         LaunchedEffect(state.focused) { if (state.focused) onFocused() }
         Column(Modifier.width(168.dp)) {
             Box(
@@ -824,7 +865,7 @@ private fun ScreensaverChoice(onStart: () -> Unit) {
 @Composable
 private fun PhoneCard(url: String?, qr: ImageBitmap?) {
     val density = LocalDensity.current
-    Column(Modifier.width(210.dp).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(240.dp).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // The white card is exactly as large as the code, so the modules are never resampled.
         val codeSide = qr?.let { with(density) { it.width.toDp() } } ?: 150.dp
         Box(
@@ -837,7 +878,7 @@ private fun PhoneCard(url: String?, qr: ImageBitmap?) {
                 GlyphIcon(Glyph.Offline, Color.Black.copy(alpha = 0.35f), 40.dp)
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         BasicText(stringResource(R.string.wp_phone_title), style = Type.Headline)
         Spacer(Modifier.height(4.dp))
         BasicText(

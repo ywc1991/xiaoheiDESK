@@ -61,6 +61,8 @@ sealed interface Overlay {
     data class AppMenu(val key: String, val anchor: Rect, val inFolder: String? = null) : Overlay
     data class Folder(val id: String) : Overlay
     data object HiddenApps : Overlay
+    /** Which of the owner's films the video screensaver plays, from Personalize. */
+    data object SaverFilms : Overlay
     data object Wallpaper : Overlay
     /** Today hour by hour and the coming week, opened from the weather on Home. */
     data object Weather : Overlay

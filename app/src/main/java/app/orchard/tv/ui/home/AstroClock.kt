@@ -213,6 +213,14 @@ private const val LABEL_SHOW_MS = 2_000L
 /** How long the whole solar system is shown before the camera sets off, in milliseconds. */
 private const val SYSTEM_HOLD_MS = 12_000L
 
+/**
+ * The galaxy the saver opens on and closes with (owner, 1.3.3): how long it is held, and the two
+ * flights — the camera diving in to the solar system, and rising back out to the galaxy.
+ */
+private const val GALAXY_HOLD_MS = 9_000L
+private const val GALAXY_OPEN_MS = 2_600L
+private const val GALAXY_BACK_MS = 2_400L
+
 /** The flight from the solar system to one world, and back again. */
 private const val FLY_IN_MS = 1_900L
 private const val FLY_OUT_MS = 1_500L
@@ -330,7 +338,10 @@ fun AstroClockSaver(now: LocalDateTime, steps: SharedFlow<Int>? = null) {
     }
 
     // The camera: 0 is the whole system seen from far away, 1 is one world in close-up.
+    val context = LocalContext.current
     val cam = remember { mutableFloatStateOf(0f) }
+    // The galaxy over the sky: 1 while it fills the screen, 0 once the camera is in the system.
+    val galaxyT = remember { mutableFloatStateOf(1f) }
     // Which world is the camera on (-1 for the whole system).
     var focus by remember { mutableIntStateOf(-1) }
     // When the name and the time last came up.
@@ -349,6 +360,9 @@ fun AstroClockSaver(now: LocalDateTime, steps: SharedFlow<Int>? = null) {
         var wantWide = true
         var shown = 0
         var manual = false
+        // The saver opens on the galaxy, not the system (owner, 1.3.3); after every round it
+        // comes back to the galaxy before diving in again.
+        var firstOpen = true
         fun wrap(v: Int): Int = ((v % SEQUENCE.size) + SEQUENCE.size) % SEQUENCE.size
         while (true) {
             if (wantWide) {
@@ -356,7 +370,20 @@ fun AstroClockSaver(now: LocalDateTime, steps: SharedFlow<Int>? = null) {
                 focus = -1
                 manual = false
                 animateCam(cam, 0f, FLY_OUT_MS)
-                val cmd = awaitCommand(commands, SYSTEM_HOLD_MS)
+                var cmd: Int? = null
+                if (!firstOpen) {
+                    // Back at the system after a round: it turns a while, then goes out to the
+                    // galaxy (the owner's order: the system first, then the galaxy).
+                    cmd = awaitCommand(commands, SYSTEM_HOLD_MS)
+                }
+                if (cmd == null) {
+                    // The galaxy: held, then the camera dives from it into the system.
+                    animateGalaxy(galaxyT, 1f, GALAXY_BACK_MS)
+                    val inGalaxy = awaitCommand(commands, GALAXY_HOLD_MS)
+                    animateGalaxy(galaxyT, 0f, GALAXY_OPEN_MS)
+                    cmd = inGalaxy
+                }
+                firstOpen = false
                 if (cmd != null) {
                     // The remote asked for a world: go straight to it.
                     cur = if (cur < 0) {
@@ -413,7 +440,6 @@ fun AstroClockSaver(now: LocalDateTime, steps: SharedFlow<Int>? = null) {
         }
     }
 
-    val context = LocalContext.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
 
@@ -458,6 +484,11 @@ fun AstroClockSaver(now: LocalDateTime, steps: SharedFlow<Int>? = null) {
     }
     val space = remember {
         android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.space_bg).asImageBitmap()
+    }
+    // The galaxy the saver opens on and closes with: a real spiral (M83, NASA/ESA), re-framed
+    // on black so it fills the screen and stays sharp as the camera dives into it.
+    val galaxy = remember {
+        android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.galaxy_m83).asImageBitmap()
     }
 
     // The globe turns: an equirectangular texture wrapped onto a sphere by a GPU shader, advanced
@@ -809,6 +840,29 @@ fun AstroClockSaver(now: LocalDateTime, steps: SharedFlow<Int>? = null) {
                     drawCircle(Color.White.copy(alpha = 0.9f * fade), 2.4f, head)
                 }
             }
+
+            // The galaxy, laid over the whole sky (owner, 1.3.3): it opens the saver and closes
+            // each round. Held, it is a still photograph, square to the screen and filling it
+            // edge to edge, exactly like the photo screensaver — no drift, no breathing, no
+            // turn, so nothing on screen ever moves. Only the flight moves: as the camera dives
+            // into it (galaxyT 1 -> 0) it swells and fades, leaving the system in its place;
+            // coming back out (0 -> 1) it settles and fades in the other way.
+            val galT = galaxyT.value
+            if (galT > 0.008f) {
+                // Cover: one scale for both axes, so the picture keeps its shape and still
+                // reaches every edge of the screen.
+                val base = maxOf(w / galaxy.width.toFloat(), h / galaxy.height.toFloat())
+                val scl = base * (1f + (1f - galT) * 1.7f)
+                val dw = galaxy.width * scl
+                val dh = galaxy.height * scl
+                drawImage(
+                    galaxy,
+                    dstOffset = IntOffset(((w - dw) / 2f).roundToInt(), ((h - dh) / 2f).roundToInt()),
+                    dstSize = IntSize(dw.roundToInt(), dh.roundToInt()),
+                    alpha = galT.coerceIn(0f, 1f),
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
         }
     }
 }
@@ -839,6 +893,22 @@ private suspend fun animateCam(cam: androidx.compose.runtime.MutableFloatState, 
     while (true) {
         val p = ((System.currentTimeMillis() - start).toFloat() / durMs).coerceIn(0f, 1f)
         cam.value = from + (target - from) * easeInOut(p)
+        if (p >= 1f) break
+        delay(16L)
+    }
+}
+
+/** Fade the galaxy in or out over the given time, and zoom it as it goes (the dive). */
+private suspend fun animateGalaxy(galaxyT: androidx.compose.runtime.MutableFloatState, target: Float, durMs: Long) {
+    val from = galaxyT.value
+    if (durMs <= 0L) {
+        galaxyT.value = target
+        return
+    }
+    val start = System.currentTimeMillis()
+    while (true) {
+        val p = ((System.currentTimeMillis() - start).toFloat() / durMs).coerceIn(0f, 1f)
+        galaxyT.value = from + (target - from) * easeInOut(p)
         if (p >= 1f) break
         delay(16L)
     }

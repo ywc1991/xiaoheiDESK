@@ -38,6 +38,8 @@ class BootReceiver : BroadcastReceiver() {
 
     private fun onBoot(context: Context, action: String) {
         GuardSetup.ensureEnabled(context)
+        // The minute-by-minute check, from this boot until the next one.
+        KeepAlive.arm(context)
         if (action == Intent.ACTION_LOCKED_BOOT_COMPLETED) return
         GuardSetup.rescanIfMissing(context)
         // Also when xiaoheiDESK is the default Home: some firmwares start their own launcher at boot

@@ -70,6 +70,7 @@ import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
 import app.orchard.tv.ui.components.liquidGlass
 import app.orchard.tv.settings.XiaoheiSettings
+import app.orchard.tv.wallpaper.ScreensaverVideo
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
 import app.orchard.tv.ui.components.smoothCut
@@ -417,6 +418,69 @@ fun HiddenAppsSheet(
                         }
                     }
                 }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Which of the owner's films the video screensaver plays (owner, 1.3.2). The first row is all of
+ * them in turn, which is how the saver played them before there was a choice.
+ */
+@Composable
+fun SaverFilmsSheet(
+    visible: Boolean,
+    films: List<ScreensaverVideo>,
+    current: String?,
+    onChoose: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    BackHandler(enabled = visible, onBack = onDismiss)
+    LaunchedEffect(visible, films.size) {
+        if (visible) {
+            withFrameNanos { }
+            runCatching { first.requestFocus() }
+        }
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(300, easing = Motion.Drawer), initialScale = 0.94f),
+        exit = fadeOut(tween(150, easing = Motion.EaseOut)) + scaleOut(tween(150, easing = Motion.EaseOut), targetScale = 0.97f),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(Modifier.fillMaxSize().dismissOnTap(onDismiss).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .width(560.dp)
+                    .consumeTaps()
+                    .heightIn(max = 480.dp)
+                    .liquidGlass(28.dp)
+                    .padding(28.dp),
+            ) {
+                BasicText(stringResource(R.string.saver_films_title), style = Type.LargeTitle)
+                BasicText(
+                    stringResource(if (films.isEmpty()) R.string.saver_films_empty else R.string.saver_films_hint),
+                    style = Type.Callout, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp),
+                )
+                // Focus moving to a row out of view scrolls it in (Compose brings focused items into view).
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+                    MenuRow(
+                        Glyph.Play,
+                        stringResource(R.string.saver_films_all),
+                        { onChoose(null) },
+                        focusRequester = first,
+                        trailing = if (current == null) "✓" else null,
+                    )
+                    films.forEach { film ->
+                        MenuRow(
+                            Glyph.Play,
+                            film.name.substringBeforeLast('.').ifBlank { film.name },
+                            { onChoose(film.id) },
+                            trailing = if (current == film.id) "✓" else null,
+                        )
+                    }
                 }
             }
         }

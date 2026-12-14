@@ -127,8 +127,14 @@ class PhoneServer private constructor(private val context: Context, private val 
                 session.method == Method.POST && path == "/api/upload" -> upload(session)
                 session.method == Method.POST && path == "/api/videos/send" -> video(session)
                 session.method == Method.POST && path == "/api/videos/delete" -> {
-                    val removed = ScreensaverVideos.delete(context, form(session)["id"].orEmpty())
-                    if (removed) onMain { Wallpapers.videosChanged() }
+                    val id = form(session)["id"].orEmpty()
+                    val removed = ScreensaverVideos.delete(context, id)
+                    if (removed) onMain {
+                        // The video saver's chosen film gone: it plays all of them again, and the
+                        // choice is cleared rather than left pointing at nothing (owner, 1.3.2).
+                        if (XiaoheiSettings.saverFilm == id) XiaoheiSettings.chooseSaverFilm(null)
+                        Wallpapers.videosChanged()
+                    }
                     json(state().put("removed", removed))
                 }
                 path.startsWith("/tile/") -> tile(java.net.URLDecoder.decode(path.removePrefix("/tile/"), "UTF-8"), own = session.parameters["art"]?.firstOrNull() == "own")
@@ -601,18 +607,24 @@ class PhoneServer private constructor(private val context: Context, private val 
 
         /**
          * A QR code for a phone to scan off the TV. Three things make it survive a phone camera:
-         * error correction H, so a glare patch or a hand-held angle still decodes; the four-module
-         * quiet zone baked into the bitmap, which WeChat will not scan without; and a module size
-         * that is a whole number of pixels at [targetPx], because a code resampled by a fraction
-         * ends up with modules five pixels wide in places and six in others, and that is what
-         * makes a scanner give up.
+         * a correction level that keeps the code small enough to read at a distance; the
+         * four-module quiet zone baked into the bitmap, which WeChat will not scan without; and a
+         * module size that is a whole number of pixels at [targetPx], because a code resampled by
+         * a fraction ends up with modules five pixels wide in places and six in others, and that
+         * is what makes a scanner give up.
+         *
+         * The level is M, not H (owner, 1.3.2). A 39-character address at H needs a 53-module
+         * code, which in a 210 dp card leaves 7 px per module on a 2x TV; at M it is 45 modules,
+         * 9 px each. A panel is a clean, evenly lit surface — the glare and creases H guards
+         * against are not there — so the bigger module is worth far more than the extra
+         * redundancy.
          */
         fun qr(text: String, targetPx: Int = 264): Bitmap {
             val matrix = QRCodeWriter().encode(
                 text, BarcodeFormat.QR_CODE, 0, 0,
                 mapOf(
                     EncodeHintType.MARGIN to 4,
-                    EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.H,
+                    EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
                 ),
             )
             val n = matrix.width

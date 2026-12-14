@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import app.orchard.tv.BuildConfig
+import app.orchard.tv.guard.KeepAlive
 import java.io.File
 import java.io.PrintWriter
 import java.text.SimpleDateFormat
@@ -103,12 +104,16 @@ object DiagLog {
 
     fun e(message: String, error: Throwable) = i("$message: ${Log.getStackTraceString(error)}")
 
-    /** Logs whatever kills the process before it goes. */
-    fun catchCrashes() {
+    /** Logs whatever kills the process before it goes, and asks for the desk back. */
+    fun catchCrashes(context: Context) {
+        app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         if (previous is Crashes) return
         Thread.setDefaultUncaughtExceptionHandler(Crashes(previous))
     }
+
+    /** Set with the handler, so a crash can set its alarm without an Activity at hand. */
+    @Volatile private var app: Context? = null
 
     private class Crashes(val previous: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
         override fun uncaughtException(t: Thread, e: Throwable) {
@@ -116,9 +121,24 @@ object DiagLog {
             val line = "${synchronized(lines) { stamp.format(Date()) }} crash on ${t.name}: ${Log.getStackTraceString(e)}"
             Log.e(TAG, line)
             if (f != null) runCatching { f.appendText(line + "\n") }
+            // The system holds the alarm, so xiaoheiDESK comes back even though this process is
+            // about to go (guard/KeepAlive.kt).
+            app?.let { c -> runCatching { KeepAlive.onCrash(c) } }
+
+            // A decoder thread's exception is not the desk's: the film stops, Home stays. Only
+            // the threads that play films and sounds are spared this way, and never an Error
+            // (out of memory is not something to carry on from).
+            if (e !is Error && MEDIA_THREADS.any { t.name.startsWith(it) }) {
+                Log.w(TAG, "kept the process alive after a crash on ${t.name}")
+                if (f != null) runCatching { f.appendText("kept the process alive after the crash above\n") }
+                return
+            }
             previous?.uncaughtException(t, e)
         }
     }
+
+    /** Threads whose crash is answered by silence, not by taking the launcher down with it. */
+    private val MEDIA_THREADS = arrayOf("ExoPlayer", "MediaCodec", "Codec", "AudioTrack", "AerialFilm")
 
     fun device(): String =
         "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE}, ${Build.HARDWARE}, ${Build.BOARD}), " +

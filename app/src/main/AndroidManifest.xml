@@ -39,6 +39,10 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The keep-alive check and the restart right after a crash are alarms: the system holds
+         them, so they still fire once the process that set them is gone. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Brightness on TVs that keep it in the standard system setting; granted over ADB. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -157,6 +161,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <!-- The keep-alive beat: a flag read a minute, and the restart a moment after a crash. -->
+        <receiver
+            android:name=".guard.KeepAliveReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".guard.UpgradeLaunchReceiver"
